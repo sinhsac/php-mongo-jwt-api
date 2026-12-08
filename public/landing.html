@@ -1,10 +1,46 @@
 <!DOCTYPE html>
-<html lang="vi" class="scroll-smooth">
+<html lang="{{SEO_LANG}}" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dynamic API Platform — REST API, Analytics &amp; Anti-DDoS Shield</title>
-  <meta name="description" content="Dynamic REST API platform on MongoDB Atlas with JWT, Public Analytics, Headless CMS, Hosted Forms, Telegram Alerts, and Multi-Layer Anti-DDoS & Anti-Spam Shield." />
+  <title>{{SEO_TITLE}}</title>
+  <meta name="description" content="{{SEO_DESCRIPTION}}" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="canonical" href="{{SEO_CANONICAL}}" />
+  {{SEO_HREFLANG_LINKS}}
+
+  <!-- Favicons & Web App Manifest -->
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="manifest" href="./site.webmanifest" />
+
+  <!-- Open Graph / Facebook / Zalo / LinkedIn -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Dynamic API Platform" />
+  <meta property="og:title" content="{{SEO_TITLE}}" />
+  <meta property="og:description" content="{{SEO_DESCRIPTION}}" />
+  <meta property="og:url" content="{{SEO_CANONICAL}}" />
+  <meta property="og:locale" content="{{SEO_OG_LOCALE}}" />
+  <meta property="og:locale:alternate" content="{{SEO_OG_LOCALE_ALT}}" />
+  <meta property="og:image" content="{{SEO_OG_IMAGE}}" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Dynamic API Platform — REST API, Analytics, Headless CMS & Anti-DDoS Shield" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="{{SEO_TITLE}}" />
+  <meta name="twitter:description" content="{{SEO_DESCRIPTION}}" />
+  <meta name="twitter:image" content="{{SEO_OG_IMAGE}}" />
+
+  <!-- Structured Data (JSON-LD: Organization, WebSite, SoftwareApplication, FAQPage) -->
+  <script type="application/ld+json">{{SEO_JSON_LD}}</script>
+
+  <link rel="dns-prefetch" href="https://cdn.tailwindcss.com" />
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -45,7 +81,7 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <script src="./i18n.js?v=3.2"></script>
+  <script src="./i18n.js?v=3.3"></script>
 </head>
 <body class="overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
 
@@ -60,14 +96,15 @@
         </div>
         <div class="flex items-center">
           <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white whitespace-nowrap">Dynamic API</span>
-          <span class="hidden sm:inline-block ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">v3.1</span>
+          <span class="hidden sm:inline-block ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">v3.2</span>
         </div>
       </a>
 
-      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+      <nav aria-label="Điều hướng chính" class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
         <a href="#features" data-i18n="nav_features" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Tính năng</a>
         <a href="#security" data-i18n="nav_security" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Khiên bảo mật</a>
         <a href="#pricing" data-i18n="nav_pricing" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Bảng giá</a>
+        <a href="#faq" data-i18n="nav_faq" class="hover:text-brand-600 dark:hover:text-brand-400 transition">FAQ</a>
         <a href="./docs" class="hover:text-brand-600 dark:hover:text-brand-400 transition inline-flex items-center gap-1">
           <span data-i18n="api_docs">Tài liệu API</span>
           <svg class="w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
@@ -100,6 +137,8 @@
     </div>
   </header>
 
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main>
   <!-- ==================== HERO SECTION ==================== -->
   <section class="relative overflow-hidden bg-grid">
     <div class="pointer-events-none absolute inset-x-0 -top-40 -z-10 flex justify-center overflow-hidden blur-3xl">
@@ -201,7 +240,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
           </div>
           <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f1_title">Dynamic CRUD, Strict Schema &amp; Auto-TTL</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f1_desc"></p>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f1_desc">Lưu trữ và truy vấn JSON tức thì qua /data/{schema} với lọc ?q=, khoảng giá/ngày, kiểm tra JSON Schema nghiêm ngặt và tự động dọn dữ liệu cũ theo ngày.</p>
         </div>
 
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700 transition">
@@ -209,7 +248,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9"/></svg>
           </div>
           <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f2_title">Public Analytics, Headless CMS &amp; Batch</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f2_desc"></p>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f2_desc">Nhúng sendBeacon, Batch Ingest 50 sự kiện/lần, Pixel 1x1 hoặc đọc dữ liệu công khai (scope read) có ẩn trường nhạy cảm và Domain Whitelist.</p>
         </div>
 
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition">
@@ -217,7 +256,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
           </div>
           <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f3_title">Khiên Chống DDoS Pre-DB</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f3_desc"></p>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f3_desc">Sliding-Window Rate Limiter cục bộ chặn flood dưới 1ms trước khi chạm MongoDB Atlas, kèm tự động Ban IP và chế độ khẩn cấp Under Attack Mode.</p>
         </div>
 
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 transition">
@@ -225,7 +264,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
           </div>
           <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f4_title">Chống Spam Register 5 Tầng &amp; Invite-Only</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f4_desc"></p>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f4_desc">Kết hợp SVG CAPTCHA 1 lần, SHA-256 Proof-of-Work, Honeypot, chặn 80+ email rác và chế độ đăng ký theo Mã mời (Invite Code).</p>
         </div>
 
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-700 transition">
@@ -233,7 +272,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
           </div>
           <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f5_title">Hosted Forms &amp; Cảnh báo Telegram / Webhook</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f5_desc"></p>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f5_desc">Tự sinh trang Form công khai (/f/{slug}) có chống spam từ Schema và bắn thông báo tức thì qua Telegram Bot hoặc HTTP Webhook ký HMAC-SHA256.</p>
         </div>
 
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700 transition">
@@ -241,7 +280,7 @@
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
           </div>
           <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f6_title">Multi-Project Workspace &amp; SaaS Quotas</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f6_desc"></p>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f6_desc">Tách biệt API Keys, Schemas, Webhooks theo từng Project, giám sát Live Event Monitor thời gian thực và phân gói Free / Pro / Business linh hoạt.</p>
         </div>
       </div>
     </div>
@@ -253,75 +292,110 @@
       <div class="text-center max-w-2xl mx-auto">
         <p class="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400" data-i18n="sec_eyebrow">Kiến trúc phòng thủ chuyên sâu</p>
         <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="sec_title">Luồng lọc tấn công trước khi chạm cơ sở dữ liệu</h2>
-        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="sec_sub"></p>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="sec_sub">Mọi request đều đi qua 5 trạm kiểm soát tốc độ cao để loại bỏ bot spam và lưu lượng DDoS ngay từ biên ứng dụng.</p>
       </div>
 
       <div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">01 / EDGE</span>
           <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s1_title">Apache &amp; Header Guard</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s1_desc"></p>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s1_desc">Giới hạn kích thước body, chặn method lạ, áp dụng CSP, HSTS &amp; X-Frame-Options.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">02 / SHIELD</span>
           <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s2_title">Rate Limit &amp; Auto-Ban</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s2_desc"></p>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s2_desc">Kiểm tra IP Banlist và Sliding Window cục bộ dưới 1ms. Tự động khóa IP tấn công.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">03 / ANTI-BOT</span>
           <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s3_title">CAPTCHA + PoW</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s3_desc"></p>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s3_desc">SVG CAPTCHA dùng 1 lần, SHA-256 Proof-of-Work, Honeypot và lọc email tạm.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-sky-600 dark:text-sky-400">04 / AUTH</span>
           <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s4_title">JWT, Scopes &amp; Quotas</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s4_desc"></p>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s4_desc">Xác thực JWT có thu hồi tức thì, API Key băm SHA-256 và kiểm soát hạn mức gói.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-violet-600 dark:text-violet-400">05 / DATA</span>
           <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s5_title">Sanitized MongoDB</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s5_desc"></p>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s5_desc">Lọc NoSQL Injection, giới hạn độ sâu JSON, chống ReDoS và cô lập theo Workspace.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== PRICING & PLANS (LIVE FROM /plans) ==================== -->
+  <!-- ==================== PRICING & PLANS (SSR + LIVE REFRESH FROM /plans) ==================== -->
   <section id="pricing" class="py-20 bg-white dark:bg-slate-900/50 border-y border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center max-w-2xl mx-auto">
         <p class="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400" data-i18n="price_eyebrow">Bảng giá &amp; Gói dịch vụ</p>
         <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="price_title">Linh hoạt theo quy mô dự án của bạn</h2>
-        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="price_sub"></p>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="price_sub">Bắt đầu miễn phí trong vài giây và nâng cấp dễ dàng khi lưu lượng tăng trưởng.</p>
       </div>
 
-      <div id="pricing-grid" class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch"></div>
+      <div id="pricing-grid" class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+        {{SSR_PRICING_HTML}}
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FAQ (SEO RICH RESULTS) ==================== -->
+  <section id="faq" class="py-20">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto">
+        <p class="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400" data-i18n="faq_eyebrow">Câu hỏi thường gặp</p>
+        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="faq_title">Giải đáp nhanh về Dynamic API Platform</h2>
+      </div>
+      <div class="mt-10 space-y-4">
+        <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6" open>
+          <summary class="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold text-sm sm:text-base text-slate-900 dark:text-white">
+            <span data-i18n="faq_q1">Dynamic API Platform dùng để làm gì?</span>
+            <span class="text-brand-600 dark:text-brand-400 transition group-open:rotate-45 text-xl leading-none">+</span>
+          </summary>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a1">Dynamic API Platform giúp khởi tạo REST API động trên MongoDB Atlas tức thì, thu thập dữ liệu website (Analytics / Lead), làm Headless CMS, tạo biểu mẫu công khai Hosted Form chống spam và nhận thông báo Telegram / Webhook mà không cần tự viết backend.</p>
+        </details>
+        <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
+          <summary class="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold text-sm sm:text-base text-slate-900 dark:text-white">
+            <span data-i18n="faq_q2">Cơ chế chống DDoS và chống Spam hoạt động như thế nào?</span>
+            <span class="text-brand-600 dark:text-brand-400 transition group-open:rotate-45 text-xl leading-none">+</span>
+          </summary>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a2">Mọi request đi qua bộ lọc Sliding-Window Rate Limiter cục bộ trước khi chạm MongoDB (&lt;1ms), tự động khóa IP tấn công, kết hợp 5 lớp chống spam đăng ký gồm SVG CAPTCHA, SHA-256 Proof-of-Work, Honeypot và chặn email tạm.</p>
+        </details>
+        <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
+          <summary class="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold text-sm sm:text-base text-slate-900 dark:text-white">
+            <span data-i18n="faq_q3">Tôi có thể dùng miễn phí trước rồi nâng cấp gói sau không?</span>
+            <span class="text-brand-600 dark:text-brand-400 transition group-open:rotate-45 text-xl leading-none">+</span>
+          </summary>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a3">Có. Gói Free hỗ trợ đầy đủ Dynamic CRUD, Public API Key, Hosted Forms và Webhooks. Khi nhu cầu tăng lên, bạn có thể gửi yêu cầu nâng cấp lên gói Pro hoặc Business ngay trong Dashboard.</p>
+        </details>
+      </div>
     </div>
   </section>
 
   <!-- ==================== QUICKSTART ==================== -->
-  <section id="quickstart" class="py-20">
+  <section id="quickstart" class="pb-20 pt-4">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 p-6 sm:p-12 text-white border border-slate-800 shadow-xl">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div class="lg:col-span-7 min-w-0 space-y-4">
             <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" data-i18n="qs_title">Sẵn sàng triển khai trong 3 bước đơn giản</h2>
-            <p class="text-slate-300 text-sm sm:text-base max-w-xl" data-i18n="qs_sub"></p>
+            <p class="text-slate-300 text-sm sm:text-base max-w-xl" data-i18n="qs_sub">Tạo tài khoản, cấu hình Workspace &amp; API Key, sau đó nhúng snippet chỉ với vài dòng mã.</p>
             <div class="grid sm:grid-cols-3 gap-4 pt-4">
               <div class="bg-white/5 border border-white/10 rounded-xl p-4">
                 <span class="text-xs font-mono text-brand-300" data-i18n="qs_s1">Bước 1</span>
                 <p class="mt-1 font-semibold text-sm" data-i18n="qs_s1_t">Đăng ký tài khoản</p>
-                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s1_d"></p>
+                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s1_d">Xác thực CAPTCHA + PoW nhanh gọn trong 1 giây.</p>
               </div>
               <div class="bg-white/5 border border-white/10 rounded-xl p-4">
                 <span class="text-xs font-mono text-brand-300" data-i18n="qs_s2">Bước 2</span>
                 <p class="mt-1 font-semibold text-sm" data-i18n="qs_s2_t">Tạo Project &amp; Key</p>
-                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s2_d"></p>
+                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s2_d">Phân quyền collect/read và khóa theo Domain Whitelist.</p>
               </div>
               <div class="bg-white/5 border border-white/10 rounded-xl p-4">
                 <span class="text-xs font-mono text-brand-300" data-i18n="qs_s3">Bước 3</span>
                 <p class="mt-1 font-semibold text-sm" data-i18n="qs_s3_t">Thu thập &amp; Giám sát</p>
-                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s3_d"></p>
+                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s3_d">Theo dõi biểu đồ, Live Event Monitor và cảnh báo Telegram.</p>
               </div>
             </div>
           </div>
@@ -337,6 +411,7 @@
       </div>
     </div>
   </section>
+  </main>
 
   <!-- ==================== FOOTER ==================== -->
   <footer class="py-10 border-t border-slate-200/80 dark:border-slate-800/80 text-sm text-slate-500 dark:text-slate-400">
@@ -347,10 +422,11 @@
         <span class="text-xs sm:text-sm">&bull; PHP 8 + MongoDB Atlas + Security Shield</span>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-5">
-        <a href="./dashboard/" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Dashboard</a>
+        <a href="./dashboard/" rel="nofollow" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Dashboard</a>
         <a href="./docs" data-i18n="api_docs" class="hover:text-brand-600 dark:hover:text-brand-400 transition">API Docs</a>
         <a href="#pricing" data-i18n="nav_pricing" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Pricing</a>
-        <a href="./openapi.yaml" target="_blank" class="hover:text-brand-600 dark:hover:text-brand-400 transition">OpenAPI YAML</a>
+        <a href="#faq" data-i18n="nav_faq" class="hover:text-brand-600 dark:hover:text-brand-400 transition">FAQ</a>
+        <a href="./openapi.yaml" rel="nofollow" target="_blank" class="hover:text-brand-600 dark:hover:text-brand-400 transition">OpenAPI YAML</a>
       </div>
     </div>
   </footer>
@@ -499,10 +575,17 @@ curl "${originBase}/data/orders?q=alex&fields=customer,amount,status" \\
       renderPricing();
 
       document.getElementById('lang-toggle').addEventListener('click', () => {
-        lang = I18N.applyDom(lang === 'vi' ? 'en' : 'vi');
+        const next = lang === 'vi' ? 'en' : 'vi';
+        lang = I18N.applyDom(next);
         updateLangButton();
         renderPricing();
         renderStatus();
+        try {
+          const u = new URL(location.href);
+          if (next === 'en') u.searchParams.set('lang', 'en');
+          else u.searchParams.delete('lang');
+          history.replaceState(null, '', u.toString());
+        } catch (e) {}
       });
 
       document.getElementById('copy-code').addEventListener('click', async () => {

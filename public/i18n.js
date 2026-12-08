@@ -43,6 +43,7 @@
       nav_features: 'Tính năng',
       nav_security: 'Khiên bảo mật',
       nav_pricing: 'Bảng giá',
+      nav_faq: 'FAQ',
       nav_quickstart: 'Tích hợp',
       status_checking: 'Đang kiểm tra...',
       status_online: 'Hệ thống hoạt động',
@@ -106,6 +107,16 @@
       quota_schemas: 'Schemas & Hosted Forms',
       quota_webhooks: 'Webhooks / Telegram',
       quota_projects: 'Workspaces / Projects',
+
+      // Landing FAQ
+      faq_eyebrow: 'Câu hỏi thường gặp',
+      faq_title: 'Giải đáp nhanh về Dynamic API Platform',
+      faq_q1: 'Dynamic API Platform dùng để làm gì?',
+      faq_a1: 'Dynamic API Platform giúp khởi tạo REST API động trên MongoDB Atlas tức thì, thu thập dữ liệu website (Analytics / Lead), làm Headless CMS, tạo biểu mẫu công khai Hosted Form chống spam và nhận thông báo Telegram / Webhook mà không cần tự viết backend.',
+      faq_q2: 'Cơ chế chống DDoS và chống Spam hoạt động như thế nào?',
+      faq_a2: 'Mọi request đi qua bộ lọc Sliding-Window Rate Limiter cục bộ trước khi chạm MongoDB (<1ms), tự động khóa IP tấn công, kết hợp 5 lớp chống spam đăng ký gồm SVG CAPTCHA, SHA-256 Proof-of-Work, Honeypot và chặn email tạm.',
+      faq_q3: 'Tôi có thể dùng miễn phí trước rồi nâng cấp gói sau không?',
+      faq_a3: 'Có. Gói Free hỗ trợ đầy đủ Dynamic CRUD, Public API Key, Hosted Forms và Webhooks. Khi nhu cầu tăng lên, bạn có thể gửi yêu cầu nâng cấp lên gói Pro hoặc Business ngay trong Dashboard.',
 
       // Landing Quickstart
       qs_title: 'Sẵn sàng triển khai trong 3 bước đơn giản',
@@ -330,6 +341,7 @@
       nav_features: 'Features',
       nav_security: 'Security Shield',
       nav_pricing: 'Pricing',
+      nav_faq: 'FAQ',
       nav_quickstart: 'Quickstart',
       status_checking: 'Checking status...',
       status_online: 'All Systems Operational',
@@ -393,6 +405,16 @@
       quota_schemas: 'Schemas & Hosted Forms',
       quota_webhooks: 'Webhooks / Telegram',
       quota_projects: 'Workspaces / Projects',
+
+      // Landing FAQ
+      faq_eyebrow: 'Frequently Asked Questions',
+      faq_title: 'Quick answers about Dynamic API Platform',
+      faq_q1: 'What is Dynamic API Platform used for?',
+      faq_a1: 'Dynamic API Platform lets developers launch instant MongoDB Atlas REST APIs, collect website analytics via sendBeacon or pixel, serve Headless CMS content, publish anti-spam Hosted Forms, and receive instant Telegram or Webhook alerts without building a backend from scratch.',
+      faq_q2: 'How does the Anti-DDoS and Anti-Spam protection work?',
+      faq_a2: 'Every request passes through a pre-database local sliding-window rate limiter (<1ms) with automatic IP banning, Apache request-size guards, and a 5-layer registration shield combining SVG CAPTCHA, SHA-256 Proof-of-Work, honeypot traps, and disposable email blocking.',
+      faq_q3: 'Can I start for free and upgrade later?',
+      faq_a3: 'Yes. The Free plan includes full Dynamic CRUD, Public API Keys, Hosted Forms, and Webhooks. You can submit an upgrade request to Pro or Business directly from the Dashboard at any time.',
 
       // Landing Quickstart
       qs_title: 'Go live in 3 simple steps',
@@ -580,6 +602,10 @@
   };
 
   function getLang() {
+    try {
+      const q = (new URLSearchParams(global.location.search).get('lang') || '').toLowerCase();
+      if (q === 'vi' || q === 'en') return q;
+    } catch (e) {}
     const saved = localStorage.getItem('lang');
     if (saved === 'vi' || saved === 'en') return saved;
     const nav = (navigator.language || 'vi').toLowerCase();

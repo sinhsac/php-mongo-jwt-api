@@ -31,6 +31,7 @@ use App\Security\SecurityLogger;
 use App\Security\TokenRevocation;
 use App\Services\QuotaService;
 use App\Services\SchemaValidator;
+use App\Services\SeoService;
 use App\Services\WebhookService;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
@@ -251,23 +252,27 @@ function sanitizePublicReadDoc(array $doc, array $hiddenFields, ?array $selected
     ];
 }
 
-// ---------- Landing Page (Browsers on /) vs JSON Health Check ----------
+// ---------- SEO Crawl Endpoints (robots.txt & sitemap.xml) ----------
+if ($path === '/robots.txt' && ($method === 'GET' || $method === 'HEAD')) {
+    SeoService::serveRobotsTxt($method);
+}
+if ($path === '/sitemap.xml' && ($method === 'GET' || $method === 'HEAD')) {
+    SeoService::serveSitemapXml($method);
+}
+
+// ---------- Landing Page (Browsers & SEO/Social Bots on /) vs JSON Health Check ----------
 if ($path === '/' && ($method === 'GET' || $method === 'HEAD')) {
     $accept = strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? ''));
+    $wantsJson = str_contains($accept, 'application/json') && !str_contains($accept, 'text/html');
     $landingFile = __DIR__ . '/landing.html';
-    if (str_contains($accept, 'text/html') && file_exists($landingFile)) {
-        SecurityHeaders::apply(true);
-        header('Content-Type: text/html; charset=utf-8');
-        if ($method === 'GET') {
-            readfile($landingFile);
-        }
-        exit;
+    if (!$wantsJson && file_exists($landingFile)) {
+        SeoService::renderLanding($landingFile, $method);
     }
 
     Response::json([
         'status'  => 'ok',
         'service' => 'dynamic-mongo-jwt-api',
-        'version' => '3.0.0',
+        'version' => '3.2.0',
         'base'    => $basePath ?: '/',
     ]);
 }
@@ -276,7 +281,7 @@ if ($path === '/health') {
     Response::json([
         'status'  => 'ok',
         'service' => 'dynamic-mongo-jwt-api',
-        'version' => '3.1.0',
+        'version' => '3.2.0',
         'base'    => $basePath ?: '/',
     ]);
 }
@@ -290,15 +295,15 @@ if ($method === 'GET' && $path === '/plans') {
 }
 
 // ---------- Interactive API Documentation (Scalar UI) ----------
-if (($path === '/docs' || $path === '/api-docs') && ($method === 'GET' || $method === 'HEAD')) {
+if ($path === '/api-docs' && ($method === 'GET' || $method === 'HEAD')) {
+    // 301 redirect duplicate alias to canonical /docs
+    header('Location: ' . ($basePath ?: '') . '/docs', true, 301);
+    exit;
+}
+if ($path === '/docs' && ($method === 'GET' || $method === 'HEAD')) {
     $docsFile = __DIR__ . '/docs.html';
     if (file_exists($docsFile)) {
-        SecurityHeaders::apply(true, true);
-        header('Content-Type: text/html; charset=utf-8');
-        if ($method === 'GET') {
-            readfile($docsFile);
-        }
-        exit;
+        SeoService::renderDocs($docsFile, $method);
     }
     Response::error('Docs page not found', 404);
 }
@@ -308,6 +313,7 @@ if (($method === 'GET' || $method === 'HEAD') && preg_match('#^/f/([a-z0-9][a-z0
     $formFile = __DIR__ . '/form.html';
     if (file_exists($formFile)) {
         SecurityHeaders::apply(true);
+        header('X-Robots-Tag: noindex, nofollow');
         header('Content-Type: text/html; charset=utf-8');
         if ($method === 'GET') {
             readfile($formFile);

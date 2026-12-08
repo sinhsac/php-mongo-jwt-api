@@ -53,6 +53,7 @@ class SecurityHeaders
         } else {
             header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
             header('Cache-Control: no-store, no-cache, must-revalidate, private');
+            header('X-Robots-Tag: noindex, nofollow');
         }
     }
 }

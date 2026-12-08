@@ -1,0 +1,21 @@
+{
+  "name": "Dynamic API Platform",
+  "short_name": "Dynamic API",
+  "description": "Nền tảng Dynamic REST API, Headless CMS, Public Analytics & Anti-DDoS Shield trên MongoDB Atlas.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

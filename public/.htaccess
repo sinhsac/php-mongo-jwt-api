@@ -42,4 +42,14 @@ RewriteRule ^ index.php [QSA,L]
     <FilesMatch "\.(html|js|css)$">
         Header always set Cache-Control "no-cache, must-revalidate"
     </FilesMatch>
+
+    # Long-term browser caching for static SEO icons & social cards
+    <FilesMatch "\.(png|svg|ico|webp|webmanifest)$">
+        Header always set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+</IfModule>
+
+# Gzip compression for faster Core Web Vitals (LCP / FCP)
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css application/xml application/xhtml+xml application/javascript application/json image/svg+xml application/manifest+json
 </IfModule>
