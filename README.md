@@ -1,120 +1,125 @@
-# Dynamic PHP + MongoDB Atlas API (JWT + OpenAPI + Public API Key)
+# PHP MongoDB JWT API — Dynamic REST API Platform & BaaS
 
-API động cho phép:
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](openapi.yaml)
+[![JWT Auth](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&logoColor=white)](https://jwt.io/)
 
-- Đăng ký / Đăng nhập → nhận JWT
-- Sau khi có JWT có thể định nghĩa schema (tùy chọn) và CRUD dữ liệu tự do qua path param `{schema}`
-- **Public API kiểu Google Analytics**: nhúng vào trang khác, không bị CORS chặn, bảo vệ bằng API Key + whitelist domain
-- OpenAPI 3.0 spec sẵn
-- Hỗ trợ deploy subdirectory (`abc.com/xyz`)
+A lightweight, self-hosted **Dynamic REST API Platform & Backend-as-a-Service (BaaS)** built with **PHP 8.1+** and **MongoDB Atlas**. Create dynamic collections on the fly, enforce optional JSON schemas, issue domain-whitelisted Public API Keys for client-side event collection (Google Analytics style), trigger outbound webhooks, host public forms, and manage everything through a built-in mobile-friendly Dashboard UI.
 
-## Dashboard UI
+---
 
-Giao diện quản lý sáng, chuyên nghiệp, tối ưu mobile:
+## Key Features
 
-```
-https://your-domain/xyz/dashboard/
-```
+- **Dynamic CRUD & Optional Schema Validation**
+  - Store and query arbitrary JSON documents immediately via `/data/{schema}` with pagination, filtering, bulk import, and bulk delete.
+  - Define optional validation schemas via `/schemas` to enforce field types and required attributes.
+- **Multi-Project Isolation & Quotas**
+  - Organize collections, API keys, webhooks, and analytics under isolated projects (`X-Project-Id`).
+  - Built-in plan tiers (`/plans`), quota enforcement, and self-service upgrade requests (`/plan-requests`).
+- **Google Analytics-Style Public API (No CORS Headaches)**
+  - Issue scoped API Keys (`ak_...`, shown once on creation) with **domain whitelisting** (`example.com`, `*.example.com`, `localhost`) and optional schema restrictions.
+  - Exact `Access-Control-Allow-Origin` reflection (never blind `*` on whitelisted origins).
+  - Supports `navigator.sendBeacon` (`/public/collect`), batch ingestion (`/public/batch`), public read endpoints (`/public/data/{schema}` with hidden field sanitization), and a zero-JS 1x1 tracking pixel (`/public/pixel.gif`).
+- **Hosted Public Forms & Webhooks**
+  - Shareable public forms at `/f/{slug}` backed by `/public/forms/{slug}` with built-in spam protection.
+  - Outbound webhooks (`/webhooks`) with delivery logs and one-click test firing.
+- **Edge Security & Anti-DDoS Shield (Pre-Database)**
+  - Runs **before** touching MongoDB: local IP banlist (< 0.5 ms file check), global & per-key burst rate limiting, automated strike-based banning, spam guard, and security audit logging.
+  - Full JWT session lifecycle with server-side token revocation (`jti` + user-level invalidation on logout/password change) and live account status checks.
+- **Admin Suite & Transactional Mailer**
+  - First registered user automatically receives the **`admin`** role.
+  - Manage users, invite codes, plan requests, security rules/IP bans, SMTP configuration, DNS checks, customizable email templates, and mail logs.
+- **Built-in Web Interfaces & OpenAPI 3.0**
+  - Landing Page (`/`), Interactive API Docs (`/docs`, `/openapi.yaml`), Hosted Form UI (`/f/{slug}`), and unified User/Admin **Dashboard UI** (`/dashboard/`).
+  - Supports root or subdirectory deployment (e.g., `https://example.com/api`) via `base_path`.
 
-- Login chung 1 màn hình cho User & Admin
-- User: quản lý API Keys, xem dữ liệu
-- Admin: thêm quản lý Users + thống kê hệ thống
-- Role: user đăng ký đầu tiên sẽ là **admin**
+---
 
-## Cấu hình (config.inc.php – khuyến nghị)
+## Requirements
 
-Sao chép file mẫu:
+- **PHP** `>= 8.1` with extensions: `mongodb`, `json`, `mbstring`, `openssl`
+- **Apache2** with `mod_rewrite` and `AllowOverride All` (or Nginx with equivalent front-controller rewrite)
+- **Composer**
+- **MongoDB** / **MongoDB Atlas**
+
+---
+
+## Quick Start
 
 ```bash
+# 1. Clone the repository
+git clone https://github.com/sinhsac/php-mongo-jwt-api.git
+cd php-mongo-jwt-api
+
+# 2. Install PHP dependencies
+composer install --no-dev --optimize-autoloader
+
+# 3. Create configuration file (recommended: config.inc.php)
 cp config.inc.php.example config.inc.php
 nano config.inc.php
+
+# 4. Initialize recommended MongoDB indexes
+php scripts/init_indexes.php
 ```
+
+### Configuration (`config.inc.php`)
+
+`config.inc.php` is the primary configuration file (`.env` is also supported as an optional override):
 
 ```php
 <?php
 return [
-    'mongodb_uri' => 'mongodb+srv://user:pass@cluster....mongodb.net/...',
+    'mongodb_uri' => 'mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority',
     'mongodb_db'  => 'dynamic_api',
-    'jwt_secret'  => 'chuỗi-dài-ít-nhất-32-ký-tự',   // openssl rand -hex 32
+    'jwt_secret'  => 'replace-with-at-least-32-random-bytes', // openssl rand -hex 32
     'jwt_exp'     => 86400,
-    'base_path'   => '',          // hoặc '/xyz' nếu deploy subdirectory
+    'base_path'   => '',          // e.g. '/api' when deployed in a subdirectory
     'app_env'     => 'production',
     'app_debug'   => false,
 ];
 ```
 
-`.env` vẫn được hỗ trợ (override) nếu bạn thích, nhưng **config.inc.php là chính**.
-
-## Yêu cầu server
-
-- PHP >= 8.1 + extension `mongodb`, `json`, `mbstring`, `openssl`
-- Apache2 + `mod_rewrite` + `AllowOverride All`
-- Composer
-- MongoDB Atlas
-
-```bash
-composer install --no-dev --optimize-autoloader
-```
-
-## Deploy Apache (subdirectory ví dụ)
+### Apache Deployment Example (Root or Subdirectory)
 
 ```apache
-Alias /xyz /var/www/php-mongo-jwt-api/public
+Alias /api /var/www/php-mongo-jwt-api/public
 <Directory /var/www/php-mongo-jwt-api/public>
     AllowOverride All
     Require all granted
 </Directory>
 ```
 
-Trong `config.inc.php` set `'base_path' => '/xyz'` rồi restart Apache.
+Set `'base_path' => '/api'` in `config.inc.php` (leave empty `''` for root domain deployment) and reload Apache.
 
-## API chính (JWT)
+---
 
-| Method | Path | Auth | Mô tả |
-|--------|------|------|-------|
-| POST | `/register` | No | Đăng ký |
-| POST | `/login` | No | Đăng nhập → JWT |
-| GET | `/me` | JWT | Profile |
-| GET/POST | `/schemas` | JWT | List / tạo schema |
-| GET/PUT/DELETE | `/schemas/{name}` | JWT | Schema detail |
-| GET/POST | `/data/{schema}` | JWT | List / tạo document |
-| GET/PUT/PATCH/DELETE | `/data/{schema}/{id}` | JWT | CRUD document |
-| GET/POST | `/api-keys` | JWT | Quản lý API Key |
-| GET/PUT/DELETE | `/api-keys/{id}` | JWT | Chi tiết / sửa / xóa key |
-| GET | `/openapi.yaml` | No | OpenAPI spec |
+## Public API Usage (Analytics & Client-Side Collection)
 
-## Public API (API Key + Domain whitelist) – kiểu Analytics
-
-### 1. Tạo API Key (sau khi login)
+### 1. Create a Domain-Whitelisted API Key
 
 ```bash
-curl -X POST https://your-domain/xyz/api-keys \
+curl -X POST https://api.example.com/api-keys \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "Website chính",
+    "name": "Marketing Website",
     "allowed_domains": ["example.com", "*.example.com", "localhost"],
-    "allowed_schemas": null
+    "allowed_schemas": ["pageviews", "events"]
   }'
 ```
 
-Response sẽ trả **full key một lần duy nhất** (dạng `ak_xxxxx`). Hãy lưu lại ngay.
+> The full key (`ak_...`) is returned **only once** upon creation — store it securely.
 
-- `allowed_domains`: danh sách domain được phép gọi (hỗ trợ `*.domain.com` và `*`).
-- `allowed_schemas`: `null` = mọi schema của bạn; hoặc `["pageviews", "events"]` để hạn chế.
-
-### 2. Gọi Public API từ trang khác (không CORS issue)
-
-**Cách 1 – fetch / sendBeacon (khuyến nghị)**
+### 2. Send Events from Any Browser (`sendBeacon` / `fetch`)
 
 ```js
-// Nhúng vào trang của bạn
-const API_BASE = 'https://your-domain/xyz';
+const API_BASE = 'https://api.example.com';
 const API_KEY  = 'ak_your_key_here';
 
 function track(schema, data) {
   const payload = { schema, data, beacon: true };
-  // sendBeacon không bị chặn khi đóng tab
   if (navigator.sendBeacon) {
     const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
     navigator.sendBeacon(`${API_BASE}/public/collect?api_key=${API_KEY}`, blob);
@@ -129,102 +134,111 @@ function track(schema, data) {
   }
 }
 
-// Ví dụ
 track('pageviews', { path: location.pathname, title: document.title });
-track('events', { name: 'click_buy', product_id: '123' });
+track('events', { name: 'signup_click', plan: 'pro' });
 ```
 
-**Cách 2 – Pixel 1x1 (cực kỳ nhẹ, không cần JS phức tạp)**
+### 3. Zero-JS 1x1 Tracking Pixel
 
 ```html
-<img src="https://your-domain/xyz/public/pixel.gif?api_key=ak_xxx&schema=pageviews&url=..."
+<img src="https://api.example.com/public/pixel.gif?api_key=ak_xxx&schema=pageviews&path=/pricing"
      width="1" height="1" alt="" style="display:none" />
 ```
 
-**Cách 3 – Header**
+---
 
-```
-X-API-Key: ak_your_key_here
-```
+## API Endpoints Overview
 
-hoặc query `?api_key=ak_...`
+Full interactive documentation is served at `/docs` and `/openapi.yaml`.
 
-Server sẽ:
+### Public & Discovery
 
-1. Kiểm tra API Key hợp lệ + đang enabled
-2. Kiểm tra `Origin` / `Referer` có nằm trong `allowed_domains` không
-3. Nếu ok → set `Access-Control-Allow-Origin: <exact-origin>` (không dùng `*` lung tung)
-4. Ghi document vào collection của **chủ key**, có gắn `source: public_api` và `api_key_id`
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/` | None | Landing page (HTML) or JSON service info |
+| `GET` | `/health` | None | Health check |
+| `GET` | `/docs`, `/openapi.yaml` | None | Interactive API Docs & OpenAPI 3.0 spec |
+| `GET` | `/plans` | None | Available subscription/quota plans |
+| `GET` | `/f/{slug}` | None | Hosted public form page |
+| `POST` | `/public/collect` | API Key | Ingest a single event (`schema` + `data`) |
+| `POST` | `/public/batch` | API Key | Batch ingest multiple events |
+| `GET` / `POST` | `/public/data/{schema}` | API Key | Read (scoped) or write documents directly |
+| `GET` | `/public/data/{schema}/{id}` | API Key | Read single public document by ID |
+| `GET` | `/public/pixel.gif` | API Key | 1x1 transparent GIF tracking pixel |
+| `GET` / `POST` | `/public/forms/{slug}` | None | Fetch form schema / submit public form |
 
-### Endpoint Public
+### Authentication & Account (JWT)
 
-| Method | Path | Mô tả |
-|--------|------|-------|
-| POST | `/public/collect` | Ghi event (body chứa schema + data) |
-| POST | `/public/data/{schema}` | Ghi thẳng vào schema |
-| GET  | `/public/pixel.gif` | Tracking pixel 1x1 |
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/auth/challenge` | None | Anti-bot registration/login challenge |
+| `POST` | `/register`, `/login` | None | Register account or sign in for JWT |
+| `POST` | `/logout` | JWT | Revoke current JWT server-side |
+| `GET` | `/me` | JWT | Current user profile & plan info |
+| `POST` | `/me/password` | JWT | Change password & invalidate old sessions |
 
-## Ví dụ nhanh toàn bộ flow
+### Projects, Schemas, Data, Keys & Webhooks (JWT)
 
-```bash
-BASE=https://abc.com/xyz
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` / `POST` / `DELETE` | `/projects`, `/projects/{id}` | Manage isolated projects |
+| `GET` / `POST` / `PUT` / `DELETE` | `/schemas`, `/schemas/{name}` | Manage optional JSON schemas |
+| `GET` / `POST` / `PUT` / `PATCH` / `DELETE` | `/data/{schema}`, `/data/{schema}/{id}` | Full document CRUD |
+| `POST` | `/data/{schema}/bulk-import`, `bulk-delete` | Bulk import & bulk delete documents |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api-keys`, `/api-keys/{id}`, `/api-keys/{id}/rotate` | Manage & rotate Public API Keys |
+| `GET` / `POST` / `PUT` / `DELETE` | `/webhooks`, `/webhooks/{id}`, `/webhooks/{id}/test` | Manage & test outbound webhooks |
+| `GET` | `/dashboard/summary`, `/analytics/overview`, `/events/recent` | Dashboard KPIs & analytics |
+| `GET` / `POST` | `/plan-requests`, `/plan-requests/mine` | Submit & track plan upgrade requests |
 
-# 1. Register / Login
-TOKEN=$(curl -s -X POST $BASE/login -H "Content-Type: application/json" \
-  -d '{"username":"demo","password":"secret123"}' | jq -r .token)
+### Admin Endpoints (Admin JWT)
 
-# 2. Tạo API Key
-curl -X POST $BASE/api-keys \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Blog","allowed_domains":["myblog.com","localhost"]}'
+| Path Prefix | Capabilities |
+| --- | --- |
+| `/admin/users` | List, update roles/plans/status, or delete users |
+| `/admin/invites` | Generate, email, and revoke registration invites |
+| `/admin/plan-requests` | Approve or reject user plan upgrade requests |
+| `/admin/mail/*` | SMTP config, DNS check, test send, templates, mail logs |
+| `/admin/security/*` | Security logs, IP bans, rate-limit & shield settings |
+| `/admin/stats`, `/admin/plans` | System-wide metrics and plan definitions |
 
-# 3. Từ trang myblog.com gọi public
-curl -X POST "$BASE/public/collect?api_key=ak_xxx" \
-  -H "Origin: https://myblog.com" \
-  -H "Content-Type: application/json" \
-  -d '{"schema":"pageviews","data":{"path":"/hello","title":"Hello"}}'
-```
+---
 
-## Thiết kế hợp lý đã áp dụng
+## Project Structure
 
-- **config.inc.php** làm chính (đúng thói quen PHP cổ điển), `.env` chỉ là optional override.
-- Public API tách biệt hoàn toàn (`/public/*`), không dùng JWT.
-- Domain whitelist + reflect exact Origin → vừa an toàn vừa tránh CORS.
-- API Key chỉ hiện full một lần khi tạo (giống GitHub / Stripe).
-- Data public vẫn thuộc về user sở hữu key (isolation giữ nguyên).
-- Hỗ trợ cả sendBeacon, fetch CORS, và pixel cổ điển.
-
-## Gợi ý index MongoDB
-
-```js
-db.api_keys.createIndex({ key: 1 }, { unique: true })
-db.api_keys.createIndex({ user_id: 1 })
-db.documents.createIndex({ user_id: 1, schema: 1, created_at: -1 })
-db.documents.createIndex({ api_key_id: 1, created_at: -1 })
-```
-
-## Cấu trúc
-
-```
+```text
 php-mongo-jwt-api/
-├── config.inc.php.example   ← copy thành config.inc.php
+├── config.inc.php.example       # Primary config template
+├── .env.example                 # Optional environment override template
+├── composer.json                # Dependencies (mongodb/mongodb, firebase/php-jwt, phpdotenv)
+├── openapi.yaml                 # OpenAPI 3.0 specification
+├── scripts/
+│   └── init_indexes.php         # MongoDB index setup script
 ├── public/
-│   ├── index.php
-│   └── .htaccess
-├── src/
-│   ├── Config.php
-│   ├── Database.php
-│   ├── Response.php
-│   ├── Auth/JwtService.php
-│   └── Controllers/
-│       ├── AuthController.php
-│       ├── SchemaController.php
-│       ├── DataController.php
-│       └── ApiKeyController.php
-├── openapi.yaml
-├── composer.json
-└── README.md
+│   ├── index.php                # Front controller & router
+│   ├── .htaccess                # Apache rewrite rules
+│   ├── landing.html             # Public landing page
+│   ├── docs.html                # Interactive OpenAPI documentation viewer
+│   ├── form.html                # Hosted public form renderer
+│   ├── i18n.js                  # Localization strings (EN/VI)
+│   └── dashboard/               # Mobile-friendly User & Admin Dashboard UI
+└── src/
+    ├── Config.php               # Config loader (config.inc.php + .env)
+    ├── Database.php             # MongoDB Atlas connection & collections
+    ├── Response.php             # Standardized JSON/CORS response helper
+    ├── Auth/JwtService.php      # HS256 JWT encode/decode
+    ├── Controllers/             # Auth, Data, Schema, ApiKey, Project, Form, Webhook, Analytics, Mail, Admin
+    ├── Security/                # RateLimiter, TokenRevocation, SpamGuard, SecurityHeaders, InputSanitizer, SecurityLogger
+    └── Services/                # SchemaValidator, WebhookService, QuotaService, MailerService, EmailTemplateService
 ```
 
-MIT License.
+---
+
+## Related Projects
+
+- **[antigravity-web-portal](https://github.com/sinhsac/antigravity-web-portal)** — Self-hosted web portal for Antigravity CLI (`agy`) using `php-mongo-jwt-api` for admin-only JWT authentication and conversation cloud sync.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
