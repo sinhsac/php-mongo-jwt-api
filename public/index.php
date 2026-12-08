@@ -783,6 +783,16 @@ try {
         RateLimiter::enforce('plan_request', $user['sub'], 10, 3600, $clientIp);
         PlanRequestController::create($user, InputSanitizer::readJsonBody(16384));
     }
+    if (preg_match('#^/plan-requests/([a-f0-9]{24})$#', $path, $m)) {
+        $user = requireAuth();
+        RateLimiter::enforce('plan_request', $user['sub'], 20, 3600, $clientIp);
+        if ($method === 'PUT' || $method === 'PATCH') {
+            PlanRequestController::updateMine($user, $m[1], InputSanitizer::readJsonBody(16384));
+        }
+        if ($method === 'DELETE') {
+            PlanRequestController::cancelMine($user, $m[1]);
+        }
+    }
 
     // Admin routes
     if ($path === '/admin/users') {

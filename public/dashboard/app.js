@@ -132,6 +132,7 @@ function app() {
     myPlanRequests: [],
     upgradeTargetPlan: initialPlanParam && ['pro', 'business'].includes(initialPlanParam) ? initialPlanParam : '',
     upgradeForm: { billing_cycle: 'monthly', contact_email: '', contact_phone: '', note: '' },
+    upgradeFormHighlight: false,
     adminPlanRequests: [],
     planReqFilter: '',
     pendingPlanReqCount: 0,
@@ -493,17 +494,89 @@ function app() {
       }
     },
 
-    openPlansModal(preselectPlan = '') {
-      this.loadPlans();
-      this.loadMyPlanRequests();
-      this.upgradeTargetPlan = preselectPlan || '';
+    get pendingPlanRequest() {
+      return (this.myPlanRequests || []).find((r) => r.status === 'pending') || null;
+    },
+
+    async openPlansModal(preselectPlan = '') {
+      this.plansModal = true;
+      this.upgradeTargetPlan = '';
       this.upgradeForm = {
         billing_cycle: 'monthly',
         contact_email: this.user?.email || '',
         contact_phone: '',
         note: '',
       };
-      this.plansModal = true;
+      this.loadPlans();
+      await this.loadMyPlanRequests();
+      if (preselectPlan && ['pro', 'business'].includes(preselectPlan) && this.summary.quota?.plan !== preselectPlan) {
+        this.selectPlanForUpgrade(preselectPlan, true);
+      }
+    },
+
+    selectPlanForUpgrade(pid, silentToast = false) {
+      if (!pid || pid === 'free' || this.summary.quota?.plan === pid) return;
+      const pending = this.pendingPlanRequest;
+      this.upgradeTargetPlan = pid;
+
+      if (pending) {
+        this.upgradeForm = {
+          billing_cycle: pending.billing_cycle || 'monthly',
+          contact_email: pending.contact_email || this.user?.email || '',
+          contact_phone: pending.contact_phone || '',
+          note: pending.note || '',
+        };
+      } else {
+        if (!this.upgradeForm.contact_email && this.user?.email) {
+          this.upgradeForm.contact_email = this.user.email;
+        }
+      }
+
+      // Trigger visual ring pulse on form card
+      this.upgradeFormHighlight = false;
+      this.$nextTick(() => {
+        this.upgradeFormHighlight = true;
+        setTimeout(() => { this.upgradeFormHighlight = false; }, 1600);
+      });
+
+      // Immediate feedback toast (especially important on mobile screens)
+      if (!silentToast) {
+        const planLabel = (this.plans[pid]?.label || pid.toUpperCase());
+        if (pending && pending.requested_plan !== pid) {
+          const fromLabel = (this.plans[pending.requested_plan]?.label || pending.requested_plan.toUpperCase());
+          this.toast(
+            this.lang === 'en'
+              ? `Switching pending request from ${fromLabel} to ${planLabel} — review and tap "Save Changes" below.`
+              : `Đang đổi yêu cầu chờ duyệt từ ${fromLabel} sang ${planLabel} — bấm "Lưu thay đổi" bên dưới.`
+          );
+        } else if (pending && pending.requested_plan === pid) {
+          this.toast(
+            this.lang === 'en'
+              ? `Editing your pending ${planLabel} request below.`
+              : `Đang chỉnh sửa yêu cầu gói ${planLabel} đang chờ duyệt bên dưới.`
+          );
+        } else {
+          this.toast(
+            this.lang === 'en'
+              ? `Selected ${planLabel} plan — fill in your details and submit below.`
+              : `Đã chọn gói ${planLabel} — vui lòng kiểm tra thông tin và bấm "Gửi yêu cầu" bên dưới.`
+          );
+        }
+      }
+
+      // Smoothly scroll the Plans modal container directly to the upgrade form (mobile-safe)
+      this.$nextTick(() => {
+        setTimeout(() => {
+          const formEl = document.getElementById('upgrade-request-form');
+          const modalBody = document.getElementById('plans-modal-scroll');
+          if (formEl && modalBody) {
+            const top = Math.max(0, formEl.offsetTop - 16);
+            modalBody.scrollTo({ top, behavior: 'smooth' });
+          } else if (formEl) {
+            formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 60);
+      });
     },
 
     async loadMyPlanRequests() {
@@ -516,31 +589,74 @@ function app() {
     async submitPlanRequest() {
       if (!this.upgradeTargetPlan) return;
       this.plansLoading = true;
+      const pending = this.pendingPlanRequest;
       try {
-        const res = await this.api('/plan-requests', {
-          method: 'POST',
-          body: JSON.stringify({
-            requested_plan: this.upgradeTargetPlan,
-            billing_cycle: this.upgradeForm.billing_cycle,
-            contact_email: this.upgradeForm.contact_email,
-            contact_phone: this.upgradeForm.contact_phone,
-            note: this.upgradeForm.note,
-            lang: this.lang,
-          }),
-        });
-        this.toast(
-          this.lang === 'en'
-            ? ('Upgrade request submitted!' + (res.mail_sent ? ' Confirmation email sent.' : ''))
-            : ('Đã gửi yêu cầu đăng ký gói!' + (res.mail_sent ? ' Email xác nhận đã được gửi.' : ''))
-        );
+        const payload = {
+          requested_plan: this.upgradeTargetPlan,
+          billing_cycle: this.upgradeForm.billing_cycle,
+          contact_email: this.upgradeForm.contact_email,
+          contact_phone: this.upgradeForm.contact_phone,
+          note: this.upgradeForm.note,
+          lang: this.lang,
+        };
+
+        if (pending) {
+          await this.api('/plan-requests/' + pending.id, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+          });
+          const planLabel = (this.plans[this.upgradeTargetPlan]?.label || this.upgradeTargetPlan.toUpperCase());
+          this.toast(
+            this.lang === 'en'
+              ? `Updated your pending upgrade request to ${planLabel}!`
+              : `Đã cập nhật yêu cầu chờ duyệt sang gói ${planLabel}!`
+          );
+        } else {
+          const res = await this.api('/plan-requests', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          this.toast(
+            this.lang === 'en'
+              ? ('Upgrade request submitted!' + (res.mail_sent ? ' Confirmation email sent.' : ''))
+              : ('Đã gửi yêu cầu đăng ký gói!' + (res.mail_sent ? ' Email xác nhận đã được gửi.' : ''))
+          );
+        }
+
         this.upgradeTargetPlan = '';
-        this.loadMyPlanRequests();
+        await this.loadMyPlanRequests();
         if (this.user?.role === 'admin') this.loadAdminPlanRequests();
       } catch (e) {
         this.toast(e.message, 'error');
       } finally {
         this.plansLoading = false;
       }
+    },
+
+    cancelPendingPlanRequest(reqItem) {
+      if (!reqItem || reqItem.status !== 'pending') return;
+      const planLabel = (this.plans[reqItem.requested_plan]?.label || reqItem.requested_plan.toUpperCase());
+      this.askConfirm(
+        this.lang === 'en' ? 'Cancel Upgrade Request' : 'Hủy yêu cầu nâng cấp gói',
+        this.lang === 'en'
+          ? `Are you sure you want to cancel your pending upgrade request for ${planLabel}?`
+          : `Bạn có chắc muốn hủy yêu cầu nâng cấp gói ${planLabel} đang chờ duyệt không?`,
+        async () => {
+          this.plansLoading = true;
+          try {
+            await this.api('/plan-requests/' + reqItem.id, { method: 'DELETE' });
+            if (this.upgradeTargetPlan) this.upgradeTargetPlan = '';
+            this.toast(this.lang === 'en' ? 'Upgrade request cancelled.' : 'Đã hủy yêu cầu nâng cấp gói.');
+            await this.loadMyPlanRequests();
+            if (this.user?.role === 'admin') this.loadAdminPlanRequests();
+          } catch (e) {
+            this.toast(e.message, 'error');
+          } finally {
+            this.plansLoading = false;
+          }
+        },
+        true
+      );
     },
 
     async loadAdminPlanRequests() {

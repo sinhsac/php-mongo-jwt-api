@@ -37,9 +37,9 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=3.7" />
-  <script src="../i18n.js?v=3.7"></script>
-  <script src="./app.js?v=3.7"></script>
+  <link rel="stylesheet" href="./styles.css?v=3.8" />
+  <script src="../i18n.js?v=3.8"></script>
+  <script src="./app.js?v=3.8"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="h-full overflow-x-hidden bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white" x-data="app()" x-cloak>
@@ -2217,9 +2217,9 @@
   </div>
 
   <!-- ==================== MODAL: PLANS OVERVIEW (FOR ALL USERS) ==================== -->
-  <div x-show="plansModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4" x-cloak>
+  <div x-show="plansModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-2 sm:p-4" x-cloak>
     <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="plansModal=false"></div>
-    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+    <div id="plans-modal-scroll" class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-5">
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="t('plans_modal_title')"></h3>
@@ -2228,14 +2228,47 @@
         <button type="button" @click="plansModal=false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
       </div>
 
+      <!-- Active Pending Request Banner (Visible immediately on mobile) -->
+      <div x-show="pendingPlanRequest" class="rounded-2xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs space-y-0.5">
+          <p class="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span x-text="lang==='en'
+              ? ('Pending upgrade request: ' + (pendingPlanRequest?.requested_plan || '').toUpperCase())
+              : ('Bạn đang có yêu cầu nâng cấp gói ' + (pendingPlanRequest?.requested_plan || '').toUpperCase() + ' đang chờ duyệt')"></span>
+          </p>
+          <p class="text-amber-800/80 dark:text-amber-300/80"
+             x-text="lang==='en'
+               ? 'Only 1 pending request is allowed at a time. You can switch to another plan, edit details, or cancel it.'
+               : 'Mỗi tài khoản chỉ có 1 yêu cầu chờ duyệt tại một thời điểm. Bạn có thể chọn gói khác bên dưới để đổi gói, chỉnh sửa hoặc hủy yêu cầu.'"></p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" @click="selectPlanForUpgrade(pendingPlanRequest.requested_plan)"
+            class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition"
+            x-text="lang==='en' ? 'Edit / Switch' : 'Sửa / Đổi gói'"></button>
+          <button type="button" @click="cancelPendingPlanRequest(pendingPlanRequest)" :disabled="plansLoading"
+            class="px-3 py-1.5 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-xs font-semibold transition"
+            x-text="lang==='en' ? 'Cancel Request' : 'Hủy yêu cầu'"></button>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <template x-for="pid in ['free', 'pro', 'business']" :key="pid">
-          <div x-show="plans[pid]" class="rounded-2xl p-5 flex flex-col justify-between border"
-               :class="(summary.quota?.plan === pid) ? 'border-2 border-brand-600 bg-brand-50/30 dark:bg-brand-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50'">
+          <div x-show="plans[pid]" class="rounded-2xl p-5 flex flex-col justify-between border transition-all"
+               :class="summary.quota?.plan === pid
+                 ? 'border-2 border-brand-600 bg-brand-50/30 dark:bg-brand-950/20'
+                 : (upgradeTargetPlan === pid
+                     ? 'border-2 border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/25 shadow-md'
+                     : (pendingPlanRequest?.requested_plan === pid
+                         ? 'border-2 border-amber-400 dark:border-amber-600 bg-amber-50/30 dark:bg-amber-950/15'
+                         : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50'))">
             <div>
               <div class="flex items-center justify-between gap-2">
                 <h4 class="font-bold text-base text-slate-900 dark:text-white" x-text="plans[pid]?.label"></h4>
-                <span x-show="summary.quota?.plan === pid" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-600 text-white" x-text="t('current_plan')"></span>
+                <div class="flex items-center gap-1">
+                  <span x-show="summary.quota?.plan === pid" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-600 text-white" x-text="t('current_plan')"></span>
+                  <span x-show="pendingPlanRequest?.requested_plan === pid" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500 text-white" x-text="lang==='en' ? 'Pending' : 'Chờ duyệt'"></span>
+                </div>
               </div>
               <p class="mt-1.5 text-xs text-slate-500" x-text="lang==='en' ? plans[pid]?.description_en : plans[pid]?.description_vi"></p>
               <p class="mt-4 text-2xl font-extrabold text-slate-900 dark:text-white">
@@ -2251,61 +2284,105 @@
                 <li class="flex justify-between"><span x-text="t('quota_projects')"></span><strong class="font-mono" x-text="Number(plans[pid]?.projects||0).toLocaleString()"></strong></li>
               </ul>
             </div>
-            <button x-show="pid !== 'free' && summary.quota?.plan !== pid" type="button" @click="upgradeTargetPlan = pid"
-              class="mt-5 w-full rounded-xl py-2.5 text-xs font-semibold transition"
-              :class="upgradeTargetPlan === pid ? 'bg-brand-700 text-white' : 'bg-brand-600 hover:bg-brand-700 text-white'"
-              x-text="lang==='en' ? ('Request ' + plans[pid]?.label + ' Upgrade') : ('Đăng ký / Nâng cấp gói ' + plans[pid]?.label)"></button>
+            <button x-show="pid !== 'free' && summary.quota?.plan !== pid" type="button" @click="selectPlanForUpgrade(pid)"
+              class="mt-5 w-full rounded-xl py-2.5 px-3 text-xs font-semibold transition active:scale-[0.98]"
+              :class="upgradeTargetPlan === pid
+                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                : (pendingPlanRequest?.requested_plan === pid
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                    : 'bg-brand-600 hover:bg-brand-700 text-white')"
+              x-text="upgradeTargetPlan === pid
+                ? (lang==='en' ? ('✓ Selected ' + plans[pid]?.label + ' (Fill form below ↓)') : ('✓ Đang chọn gói ' + plans[pid]?.label + ' (Điền bên dưới ↓)'))
+                : (pendingPlanRequest?.requested_plan === pid
+                    ? (lang==='en' ? ('Edit Pending ' + plans[pid]?.label + ' Request') : ('Chỉnh sửa yêu cầu gói ' + plans[pid]?.label))
+                    : (pendingPlanRequest
+                        ? (lang==='en' ? ('Switch Request to ' + plans[pid]?.label) : ('Đổi yêu cầu sang gói ' + plans[pid]?.label))
+                        : (lang==='en' ? ('Request ' + plans[pid]?.label + ' Upgrade') : ('Đăng ký / Nâng cấp gói ' + plans[pid]?.label))))"></button>
           </div>
         </template>
       </div>
 
-      <!-- Inline Upgrade Request Form -->
-      <div x-show="upgradeTargetPlan" class="rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-950/20 p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h4 class="font-bold text-sm text-brand-900 dark:text-brand-200"
-              x-text="(lang==='en' ? 'Submit Upgrade Request: ' : 'Đăng ký nâng cấp gói: ') + upgradeTargetPlan.toUpperCase()"></h4>
-          <button type="button" @click="upgradeTargetPlan=''" class="text-xs text-slate-500 hover:underline" x-text="t('cancel')"></button>
+      <!-- Inline Upgrade Request Form (Create OR Switch/Edit Pending) -->
+      <div id="upgrade-request-form" x-show="upgradeTargetPlan"
+           class="rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-950/20 p-4 sm:p-5 space-y-3 transition-all duration-300"
+           :class="upgradeFormHighlight ? 'ring-2 ring-brand-500 shadow-lg shadow-brand-500/20' : ''">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h4 class="font-bold text-sm text-brand-900 dark:text-brand-200"
+                x-text="pendingPlanRequest
+                  ? (lang==='en' ? 'Update / Switch Pending Upgrade Request' : 'Cập nhật / Đổi gói yêu cầu đang chờ duyệt')
+                  : ((lang==='en' ? 'Submit Upgrade Request: ' : 'Đăng ký nâng cấp gói: ') + upgradeTargetPlan.toUpperCase())"></h4>
+            <span x-show="pendingPlanRequest && pendingPlanRequest.requested_plan !== upgradeTargetPlan"
+                  class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200"
+                  x-text="(pendingPlanRequest?.requested_plan || '').toUpperCase() + ' → ' + upgradeTargetPlan.toUpperCase()"></span>
+          </div>
+          <button type="button" @click="upgradeTargetPlan=''" class="text-xs text-slate-500 hover:underline" x-text="t('close')"></button>
         </div>
         <form @submit.prevent="submitPlanRequest()" class="grid sm:grid-cols-12 gap-3 text-xs">
           <div class="sm:col-span-3">
-            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Chu kỳ</label>
-            <select x-model="upgradeForm.billing_cycle" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-              <option value="monthly">Theo tháng</option>
-              <option value="yearly">Theo năm</option>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1" x-text="lang==='en' ? 'Target Plan' : 'Gói muốn nâng cấp'"></label>
+            <select x-model="upgradeTargetPlan" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-semibold">
+              <option value="pro" :disabled="summary.quota?.plan === 'pro'" x-text="(plans.pro?.label || 'Pro') + ' (' + formatPlanPrice(plans.pro || {}) + ')'"></option>
+              <option value="business" :disabled="summary.quota?.plan === 'business'" x-text="(plans.business?.label || 'Business') + ' (' + formatPlanPrice(plans.business || {}) + ')'"></option>
             </select>
           </div>
-          <div class="sm:col-span-5">
-            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Email nhận thông báo kích hoạt</label>
+          <div class="sm:col-span-3">
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1" x-text="lang==='en' ? 'Billing Cycle' : 'Chu kỳ'"></label>
+            <select x-model="upgradeForm.billing_cycle" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              <option value="monthly" x-text="lang==='en' ? 'Monthly' : 'Theo tháng'"></option>
+              <option value="yearly" x-text="lang==='en' ? 'Yearly' : 'Theo năm'"></option>
+            </select>
+          </div>
+          <div class="sm:col-span-6">
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1" x-text="lang==='en' ? 'Notification Email' : 'Email nhận thông báo kích hoạt'"></label>
             <input x-model="upgradeForm.contact_email" type="email" required placeholder="you@company.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
           </div>
           <div class="sm:col-span-4">
-            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">SĐT / Telegram (tuỳ chọn)</label>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1" x-text="lang==='en' ? 'Phone / Telegram (optional)' : 'SĐT / Telegram (tuỳ chọn)'"></label>
             <input x-model="upgradeForm.contact_phone" placeholder="@username / 09xx..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
           </div>
-          <div class="sm:col-span-9">
-            <input x-model="upgradeForm.note" placeholder="Ghi chú thêm (tên công ty, mã giao dịch, yêu cầu...)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+          <div class="sm:col-span-8">
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1" x-text="lang==='en' ? 'Note (optional)' : 'Ghi chú thêm (tuỳ chọn)'"></label>
+            <input x-model="upgradeForm.note" placeholder="Tên công ty, mã giao dịch, yêu cầu..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
           </div>
-          <div class="sm:col-span-3">
-            <button type="submit" :disabled="plansLoading" class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5">Gửi yêu cầu</button>
+          <div class="sm:col-span-12 flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button x-show="pendingPlanRequest" type="button" @click="cancelPendingPlanRequest(pendingPlanRequest)" :disabled="plansLoading"
+              class="rounded-xl border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold px-4 py-2.5"
+              x-text="lang==='en' ? 'Cancel Pending Request' : 'Hủy yêu cầu đang chờ'"></button>
+            <button type="submit" :disabled="plansLoading"
+              class="flex-1 sm:flex-none rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold px-6 py-2.5 shadow-sm"
+              x-text="plansLoading
+                ? (lang==='en' ? 'Saving...' : 'Đang xử lý...')
+                : (pendingPlanRequest
+                    ? (lang==='en' ? 'Save Plan Change' : 'Lưu thay đổi gói')
+                    : (lang==='en' ? 'Submit Upgrade Request' : 'Gửi yêu cầu đăng ký'))"></button>
           </div>
         </form>
       </div>
 
       <!-- User's Own Upgrade Requests History -->
       <div x-show="myPlanRequests.length > 0" class="space-y-2">
-        <p class="text-xs font-bold text-slate-500 uppercase">Yêu cầu gói của bạn</p>
+        <p class="text-xs font-bold text-slate-500 uppercase" x-text="lang==='en' ? 'Your Upgrade Requests' : 'Yêu cầu gói của bạn'"></p>
         <div class="space-y-1.5">
           <template x-for="mr in myPlanRequests" :key="mr.id">
             <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs">
-              <span>
+              <div>
                 <strong class="uppercase text-brand-600" x-text="mr.requested_plan"></strong>
-                <span class="text-slate-400" x-text="' (' + mr.billing_cycle + ') • ' + formatDate(mr.created_at)"></span>
-              </span>
-              <span :class="{
-                'bg-amber-100 text-amber-800': mr.status==='pending',
-                'bg-emerald-100 text-emerald-700': mr.status==='approved',
-                'bg-rose-100 text-rose-700': mr.status==='rejected'
-              }" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="mr.status"></span>
+                <span class="text-slate-400" x-text="' (' + (mr.billing_cycle === 'yearly' ? (lang==='en' ? 'yearly' : 'theo năm') : (lang==='en' ? 'monthly' : 'theo tháng')) + ') • ' + formatDate(mr.created_at)"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span :class="{
+                  'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300': mr.status==='pending',
+                  'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300': mr.status==='approved',
+                  'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300': mr.status==='rejected'
+                }" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="mr.status"></span>
+                <button x-show="mr.status==='pending'" type="button" @click="selectPlanForUpgrade(mr.requested_plan)"
+                  class="text-[11px] font-semibold text-brand-600 hover:underline"
+                  x-text="lang==='en' ? 'Edit' : 'Đổi / Sửa'"></button>
+                <button x-show="mr.status==='pending'" type="button" @click="cancelPendingPlanRequest(mr)" :disabled="plansLoading"
+                  class="text-[11px] font-semibold text-rose-600 hover:underline"
+                  x-text="lang==='en' ? 'Cancel' : 'Hủy'"></button>
+              </div>
             </div>
           </template>
         </div>
@@ -2351,7 +2428,7 @@
   </div>
 
   <!-- ==================== MODAL: CONFIRM DIALOG ==================== -->
-  <div x-show="confirmModal.open" class="fixed inset-0 z-[60] flex items-center justify-center p-4" x-cloak>
+  <div x-show="confirmModal.open" class="fixed inset-0 z-[80] flex items-center justify-center p-4" x-cloak>
     <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="confirmModal.open=false"></div>
     <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
       <h3 class="font-bold text-base text-slate-900 dark:text-white" x-text="confirmModal.title"></h3>

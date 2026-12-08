@@ -78,17 +78,28 @@ class PlanRequestController
         $note  = isset($body['note']) ? mb_substr(trim((string)$body['note']), 0, 500) : null;
         $lang  = ($body['lang'] ?? 'vi') === 'en' ? 'en' : 'vi';
 
-        // Prevent duplicate spam pending requests for the same plan
-        $pending = Database::planRequests()->findOne([
-            'user_id'        => $user['sub'],
-            'requested_plan' => $requested,
-            'status'         => 'pending',
-        ]);
-        if ($pending) {
-            Response::error('You already have a pending upgrade request for this plan.', 409);
+        $currentPlan = QuotaService::getUserPlan($user['sub'], $user['role'] ?? null);
+        if ($requested === $currentPlan) {
+            Response::error("You are already on the '{$requested}' plan.", 400);
         }
 
-        $currentPlan = QuotaService::getUserPlan($user['sub'], $user['role'] ?? null);
+        // Enforce at most ONE active pending upgrade request per user (regardless of plan)
+        $pending = Database::planRequests()->findOne([
+            'user_id' => $user['sub'],
+            'status'  => 'pending',
+        ]);
+        if ($pending) {
+            $pendingPlan = strtoupper((string)($pending['requested_plan'] ?? ''));
+            Response::error(
+                "You already have a pending upgrade request for plan {$pendingPlan}. Please modify or cancel it instead.",
+                409,
+                [
+                    'code'         => 'PENDING_REQUEST_EXISTS',
+                    'pending_id'   => (string)$pending['_id'],
+                    'pending_plan' => (string)($pending['requested_plan'] ?? ''),
+                ]
+            );
+        }
 
         $doc = [
             'user_id'        => $user['sub'],
@@ -139,6 +150,105 @@ class PlanRequestController
             'mail_sent' => $mailSent,
             'data'      => self::format($doc),
         ], 201);
+    }
+
+    /**
+     * PUT/PATCH /plan-requests/{id}
+     * Allow user to switch requested_plan or update contact details on their own PENDING request.
+     */
+    public static function updateMine(array $user, string $id, array $body): void
+    {
+        try {
+            $oid = new ObjectId($id);
+        } catch (\Exception $e) {
+            Response::error('Invalid id', 400);
+        }
+
+        $existing = Database::planRequests()->findOne([
+            '_id'     => $oid,
+            'user_id' => $user['sub'],
+            'status'  => 'pending',
+        ]);
+        if (!$existing) {
+            Response::error('Pending upgrade request not found or already processed.', 404);
+        }
+
+        $update = ['updated_at' => new UTCDateTime()];
+        $currentPlan = QuotaService::getUserPlan($user['sub'], $user['role'] ?? null);
+
+        if (array_key_exists('requested_plan', $body)) {
+            $requested = strtolower(trim((string)$body['requested_plan']));
+            if (!in_array($requested, ['pro', 'business'], true)) {
+                Response::error('requested_plan must be "pro" or "business"', 400);
+            }
+            if ($requested === $currentPlan) {
+                Response::error("You are already on the '{$requested}' plan.", 400);
+            }
+            $update['requested_plan'] = $requested;
+        }
+        if (array_key_exists('billing_cycle', $body)) {
+            $billing = strtolower(trim((string)$body['billing_cycle']));
+            if (!in_array($billing, ['monthly', 'yearly'], true)) {
+                Response::error('billing_cycle must be "monthly" or "yearly"', 400);
+            }
+            $update['billing_cycle'] = $billing;
+        }
+        if (array_key_exists('contact_email', $body)) {
+            $email = strtolower(trim((string)$body['contact_email']));
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                Response::error('Invalid contact_email address', 400);
+            }
+            $update['contact_email'] = $email;
+        }
+        if (array_key_exists('contact_phone', $body)) {
+            $phone = mb_substr(trim((string)$body['contact_phone']), 0, 40);
+            $update['contact_phone'] = $phone !== '' ? $phone : null;
+        }
+        if (array_key_exists('note', $body)) {
+            $note = mb_substr(trim((string)$body['note']), 0, 500);
+            $update['note'] = $note !== '' ? $note : null;
+        }
+        if (array_key_exists('lang', $body)) {
+            $update['lang'] = $body['lang'] === 'en' ? 'en' : 'vi';
+        }
+
+        $updated = Database::planRequests()->findOneAndUpdate(
+            ['_id' => $oid, 'user_id' => $user['sub'], 'status' => 'pending'],
+            ['$set' => $update],
+            ['returnDocument' => \MongoDB\Operation\FindOneAndUpdate::RETURN_DOCUMENT_AFTER]
+        );
+        if (!$updated) {
+            Response::error('Pending upgrade request not found or already processed.', 404);
+        }
+
+        Response::json([
+            'message' => 'Pending plan upgrade request updated successfully',
+            'data'    => self::format($updated),
+        ]);
+    }
+
+    /**
+     * DELETE /plan-requests/{id}
+     * Allow user to cancel/withdraw their own PENDING upgrade request.
+     */
+    public static function cancelMine(array $user, string $id): void
+    {
+        try {
+            $oid = new ObjectId($id);
+        } catch (\Exception $e) {
+            Response::error('Invalid id', 400);
+        }
+
+        $res = Database::planRequests()->deleteOne([
+            '_id'     => $oid,
+            'user_id' => $user['sub'],
+            'status'  => 'pending',
+        ]);
+        if ($res->getDeletedCount() === 0) {
+            Response::error('Pending upgrade request not found or already processed.', 404);
+        }
+
+        Response::json(['message' => 'Pending plan upgrade request cancelled']);
     }
 
     public static function adminList(array $user): void
