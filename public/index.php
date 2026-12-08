@@ -101,43 +101,7 @@ function getBearerToken(): ?string
 
 function getLiveUserStatus(string $userId): ?array
 {
-    $dir = dirname(__DIR__) . '/storage/cache/users';
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
-    }
-    $file = $dir . '/' . hash('sha256', $userId) . '.json';
-    if (file_exists($file)) {
-        $mt = @filemtime($file);
-        if ($mt !== false && (time() - $mt) < 10) {
-            $cached = json_decode((string)@file_get_contents($file), true);
-            if (is_array($cached)) {
-                return !empty($cached['_missing']) ? null : $cached;
-            }
-        }
-    }
-
-    try {
-        $doc = Database::users()->findOne(
-            ['_id' => new ObjectId($userId)],
-            ['projection' => ['role' => 1, 'status' => 1, 'username' => 1, 'plan' => 1]]
-        );
-    } catch (Throwable $e) {
-        return null;
-    }
-
-    if (!$doc) {
-        @file_put_contents($file, json_encode(['_missing' => true]), LOCK_EX);
-        return null;
-    }
-
-    $state = [
-        'role'     => (string)($doc['role'] ?? 'user'),
-        'status'   => (string)($doc['status'] ?? 'active'),
-        'username' => (string)($doc['username'] ?? ''),
-        'plan'     => (string)($doc['plan'] ?? 'free'),
-    ];
-    @file_put_contents($file, json_encode($state), LOCK_EX);
-    return $state;
+    return AuthController::getLiveUserStatus($userId);
 }
 
 function requireAuth(): array
@@ -192,6 +156,11 @@ function requirePublicApiKey(string $clientIp, string $requiredScope = 'collect'
         SecurityLogger::log('invalid_key', $clientIp);
         RateLimiter::recordStrike($clientIp, 'invalid_api_key', 1);
         Response::error('Invalid or missing API Key. Use header X-API-Key or query api_key=', 401);
+    }
+
+    $owner = getLiveUserStatus((string)$apiKeyDoc['user_id']);
+    if (!$owner || ($owner['status'] ?? 'active') !== 'active') {
+        Response::error('API Key owner account is disabled or no longer exists', 403);
     }
 
     RateLimiter::enforce('public_key', $apiKeyDoc['id'], 600, 60, $clientIp);
@@ -347,6 +316,7 @@ if (str_starts_with($path, '/public/')) {
             $apiKeyDoc = requirePublicApiKey($clientIp, 'collect');
             $projectId = (string)($apiKeyDoc['project_id'] ?? ProjectController::DEFAULT_PROJECT);
             QuotaService::recordAndEnforcePublicRequest($apiKeyDoc['user_id'], 1);
+            QuotaService::enforceResourceQuota($apiKeyDoc['user_id'], 'documents', 1);
 
             $schema = (string)($_GET['schema'] ?? 'pageviews');
             if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/', $schema)) {
@@ -365,6 +335,8 @@ if (str_starts_with($path, '/public/')) {
                 'ip'    => $clientIp,
                 'ts'    => gmdate('c'),
             ], fn($v) => $v !== null);
+
+            SchemaValidator::enforce($apiKeyDoc['user_id'], $schema, $data, $projectId);
 
             $doc = [
                 'user_id'    => $apiKeyDoc['user_id'],
@@ -570,19 +542,18 @@ if (str_starts_with($path, '/public/')) {
             if (!is_array($data)) {
                 Response::error('data must be an object', 400);
             }
-            unset($data['_id'], $data['id'], $data['user_id'], $data['schema'], $data['project_id'], $data['api_key'], $data['key'], $data['beacon']);
+            unset($data['_id'], $data['id'], $data['user_id'], $data['schema'], $data['project_id'], $data['api_key'], $data['key'], $data['beacon'], $data['_meta']);
             $data = InputSanitizer::sanitizeDocument($data);
 
             SchemaValidator::enforce($apiKeyDoc['user_id'], $schema, $data, $projectId);
 
-            if (!isset($data['_meta'])) {
-                $data['_meta'] = [
-                    'origin'  => getOrigin(),
-                    'referer' => getReferer(),
-                    'ua'      => isset($_SERVER['HTTP_USER_AGENT']) ? mb_substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 256) : null,
-                    'ip'      => $clientIp,
-                ];
-            }
+            // Always overwrite _meta server-side (prevents client spoofing of ip/origin/ua)
+            $data['_meta'] = [
+                'origin'  => getOrigin(),
+                'referer' => getReferer(),
+                'ua'      => isset($_SERVER['HTTP_USER_AGENT']) ? mb_substr((string)$_SERVER['HTTP_USER_AGENT'], 0, 256) : null,
+                'ip'      => $clientIp,
+            ];
 
             $doc = [
                 'user_id'    => $apiKeyDoc['user_id'],

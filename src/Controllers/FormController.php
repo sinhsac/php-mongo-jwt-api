@@ -32,6 +32,12 @@ class FormController
             'form_slug'    => $slug,
             'form_enabled' => true,
         ]);
+        if ($doc) {
+            $owner = AuthController::getLiveUserStatus((string)$doc['user_id']);
+            if (!$owner || ($owner['status'] ?? 'active') !== 'active') {
+                Response::error('Form not found or currently disabled', 404);
+            }
+        }
         if (!$doc) {
             Response::error('Form not found or currently disabled', 404);
         }

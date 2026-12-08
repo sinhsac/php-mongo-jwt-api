@@ -205,13 +205,14 @@ class ProjectController
             Response::error('Project not found', 404);
         }
 
-        // Clean up project-scoped resources
+        // Clean up project-scoped resources & invalidate caches
+        ApiKeyController::invalidateUserKeysCache($user['sub'], $slug);
         Database::apiKeys()->deleteMany(['user_id' => $user['sub'], 'project_id' => $slug]);
         Database::schemas()->deleteMany(['user_id' => $user['sub'], 'project_id' => $slug]);
         Database::documents()->deleteMany(['user_id' => $user['sub'], 'project_id' => $slug]);
         Database::webhooks()->deleteMany(['user_id' => $user['sub'], 'project_id' => $slug]);
         self::invalidateUserProjectsCache($user['sub']);
-        QuotaService::adjustResourceCount($user['sub'], 'projects', -1);
+        QuotaService::invalidateResourceCounts($user['sub']);
 
         Response::json(['message' => 'Project and its resources deleted']);
     }

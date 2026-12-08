@@ -33,10 +33,10 @@ class ClientIp
             }
         }
 
-        // Standard X-Forwarded-For (left-most non-trusted valid IP)
+        // Standard X-Forwarded-For (right-most non-trusted valid IP to prevent client header spoofing)
         if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
             $parts = array_map('trim', explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']));
-            foreach ($parts as $ip) {
+            foreach (array_reverse($parts) as $ip) {
                 if (filter_var($ip, FILTER_VALIDATE_IP) && !self::isTrustedProxy($ip, $trusted)) {
                     return $ip;
                 }

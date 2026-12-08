@@ -20,7 +20,7 @@ class ApiKeyController
     {
         $dir = dirname(__DIR__, 2) . '/storage/cache/apikeys';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0777, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir;
     }
@@ -397,7 +397,8 @@ class ApiKeyController
 
     private static function gcCache(): void
     {
-        $files = @glob(self::cacheDir() . '/*.json') ?: [];
+        $dir = self::cacheDir();
+        $files = array_merge(@glob($dir . '/*.json') ?: [], @glob($dir . '/touch_*.ts') ?: []);
         $cutoff = time() - 3600;
         foreach ($files as $f) {
             $mt = @filemtime($f);
@@ -439,6 +440,25 @@ class ApiKeyController
         }
         foreach ($hashes as $h) {
             @unlink(self::cacheDir() . '/' . $h . '.json');
+        }
+    }
+
+    /**
+     * Invalidate all cached API keys belonging to a user (or a specific project of that user).
+     */
+    public static function invalidateUserKeysCache(string $userId, ?string $projectId = null): void
+    {
+        try {
+            $filter = ['user_id' => $userId];
+            if ($projectId !== null) {
+                $filter['project_id'] = $projectId;
+            }
+            $cursor = Database::apiKeys()->find($filter, ['projection' => ['key_hash' => 1, 'key' => 1]]);
+            foreach ($cursor as $doc) {
+                self::invalidateCacheForDoc($doc);
+            }
+        } catch (\Throwable $e) {
+            // best-effort cache invalidation
         }
     }
 

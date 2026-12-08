@@ -30,13 +30,19 @@ class Response
         $host = $_SERVER['HTTP_HOST'] ?? '';
         $allowedOrigins = Config::get('cors_origins', []);
 
-        if ($origin) {
+        if ($origin && preg_match('#^https?://[a-zA-Z0-9.\-:\[\]]+$#', $origin)) {
+            $originScheme = strtolower((string)(parse_url($origin, PHP_URL_SCHEME) ?? ''));
             $originHost = parse_url($origin, PHP_URL_HOST);
             $originPort = parse_url($origin, PHP_URL_PORT);
             $originFullHost = $originHost . ($originPort ? ':' . $originPort : '');
 
-            // Always allow exact same-origin requests
-            if ($host !== '' && strcasecmp($originFullHost, $host) === 0) {
+            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+                || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
+            $expectedScheme = $isHttps ? 'https' : 'http';
+
+            // Always allow exact same-origin (matching both scheme AND host[:port])
+            if ($host !== '' && $originScheme === $expectedScheme && strcasecmp($originFullHost, $host) === 0) {
                 header('Access-Control-Allow-Origin: ' . $origin);
                 header('Vary: Origin');
             } elseif (is_array($allowedOrigins) && (in_array('*', $allowedOrigins, true) || in_array($origin, $allowedOrigins, true))) {

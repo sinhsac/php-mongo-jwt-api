@@ -37,6 +37,12 @@ RewriteRule ^ index.php [QSA,L]
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
     Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header setifempty Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
+
+    # Enforce strict Content-Security-Policy on static HTML pages (e.g. /dashboard/index.html)
+    <FilesMatch "\.html$">
+        Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    </FilesMatch>
 
     # Prevent stale JS/CSS/HTML on mobile browsers after updates
     <FilesMatch "\.(html|js|css)$">

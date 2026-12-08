@@ -26,10 +26,7 @@ class AdminController
 
     private static function invalidateUserStatusCache(string $userId): void
     {
-        $file = dirname(__DIR__, 2) . '/storage/cache/users/' . hash('sha256', $userId) . '.json';
-        if (file_exists($file)) {
-            @unlink($file);
-        }
+        AuthController::invalidateUserStatusCache($userId);
     }
 
     public static function listUsers(array $user): void
@@ -135,6 +132,9 @@ class AdminController
         self::invalidateUserStatusCache($id);
         if ($revokeNeeded) {
             TokenRevocation::invalidateUserTokens($id, time());
+            if (($update['status'] ?? '') === 'disabled') {
+                ApiKeyController::invalidateUserKeysCache($id);
+            }
         }
 
         Response::json([
@@ -170,6 +170,7 @@ class AdminController
         }
 
         // Clean up user's keys, schemas, documents, webhooks & revoke sessions
+        ApiKeyController::invalidateUserKeysCache($id);
         Database::projects()->deleteMany(['user_id' => $id]);
         Database::apiKeys()->deleteMany(['user_id' => $id]);
         Database::schemas()->deleteMany(['user_id' => $id]);
@@ -177,6 +178,7 @@ class AdminController
         Database::webhooks()->deleteMany(['user_id' => $id]);
         Database::webhookDeliveries()->deleteMany(['user_id' => $id]);
         self::invalidateUserStatusCache($id);
+        QuotaService::invalidateResourceCounts($id);
         TokenRevocation::invalidateUserTokens($id, time() + 86400);
 
         Response::json(['message' => 'User and associated resources deleted']);

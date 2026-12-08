@@ -79,7 +79,7 @@ class QuotaService
     {
         $dir = dirname(__DIR__, 2) . '/storage/cache';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0777, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir;
     }
@@ -93,7 +93,7 @@ class QuotaService
     {
         $dir = dirname(__DIR__, 2) . '/storage/usage';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0777, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir;
     }
@@ -355,7 +355,7 @@ class QuotaService
         fclose($fp);
 
         if ($isNew) {
-            @chmod($file, 0666);
+            @chmod($file, 0640);
         }
 
         return $allowed;
@@ -418,8 +418,16 @@ class QuotaService
         ];
 
         @file_put_contents($file, json_encode($counts), LOCK_EX);
-        @chmod($file, 0666);
+        @chmod($file, 0640);
         return $counts;
+    }
+
+    public static function invalidateResourceCounts(string $userId): void
+    {
+        $file = self::countsCacheFile($userId);
+        if (file_exists($file)) {
+            @unlink($file);
+        }
     }
 
     /**

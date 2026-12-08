@@ -27,7 +27,7 @@ class InputSanitizer
             if ($stream === false) {
                 return [];
             }
-            $raw = fread($stream, $maxBytes + 1);
+            $raw = stream_get_contents($stream, $maxBytes + 1);
             fclose($stream);
             if ($raw === false) {
                 return [];

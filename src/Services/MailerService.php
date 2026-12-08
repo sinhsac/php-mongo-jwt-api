@@ -426,21 +426,53 @@ class MailerService
         string $rawMessage,
         string $heloDomain
     ): void {
-        // SSRF protection: prevent probing internal/loopback/metadata services via SMTP host
+        // SSRF & DNS Rebinding protection: validate all A/AAAA records and pin resolved public IP
+        $cleanHost = strtolower(trim($host, '[] '));
+        $connectTarget = $host;
         if (!Config::get('allow_local_smtp', false)) {
-            $cleanHost = strtolower(trim($host, '[] '));
-            if ($cleanHost === '' || $cleanHost === 'localhost' || str_ends_with($cleanHost, '.local') || str_ends_with($cleanHost, '.internal')) {
+            if (
+                $cleanHost === ''
+                || $cleanHost === 'localhost'
+                || str_ends_with($cleanHost, '.local')
+                || str_ends_with($cleanHost, '.internal')
+                || str_ends_with($cleanHost, '.localhost')
+            ) {
                 throw new \RuntimeException('Private or loopback SMTP hosts are blocked by security policy.');
             }
-            $ips = filter_var($cleanHost, FILTER_VALIDATE_IP) ? [$cleanHost] : (@gethostbynamel($cleanHost) ?: []);
+
+            $ips = [];
+            if (filter_var($cleanHost, FILTER_VALIDATE_IP)) {
+                $ips[] = $cleanHost;
+            } else {
+                $v4 = @gethostbynamel($cleanHost);
+                if (is_array($v4)) {
+                    $ips = array_merge($ips, $v4);
+                }
+                $aaaa = @dns_get_record($cleanHost, DNS_AAAA);
+                if (is_array($aaaa)) {
+                    foreach ($aaaa as $rec) {
+                        if (!empty($rec['ipv6'])) {
+                            $ips[] = (string)$rec['ipv6'];
+                        }
+                    }
+                }
+            }
+
             if (empty($ips)) {
                 throw new \RuntimeException('Could not resolve SMTP hostname.');
             }
+
+            $pinnedIp = null;
             foreach ($ips as $ip) {
                 if (!WebhookService::isPublicIp((string)$ip)) {
                     throw new \RuntimeException('SMTP host resolves to a restricted/private IP address.');
                 }
+                if ($pinnedIp === null || (!str_contains((string)$ip, ':') && str_contains($pinnedIp, ':'))) {
+                    $pinnedIp = (string)$ip;
+                }
             }
+
+            $connectTarget = str_contains((string)$pinnedIp, ':') ? "[{$pinnedIp}]" : (string)$pinnedIp;
         }
 
         $scheme = $encryption === 'ssl' ? 'ssl://' : 'tcp://';
@@ -448,6 +480,7 @@ class MailerService
             'ssl' => [
                 'verify_peer'       => true,
                 'verify_peer_name'  => true,
+                'peer_name'         => $cleanHost !== '' ? $cleanHost : $host,
                 'allow_self_signed' => false,
             ],
         ]);
@@ -455,7 +488,7 @@ class MailerService
         $errno = 0;
         $errstr = '';
         $sock = @stream_socket_client(
-            "{$scheme}{$host}:{$port}",
+            "{$scheme}{$connectTarget}:{$port}",
             $errno,
             $errstr,
             self::SOCKET_TIMEOUT,
@@ -518,8 +551,10 @@ class MailerService
     private static function expectCode($sock, array $expected): string
     {
         $response = '';
-        while (($line = fgets($sock, 515)) !== false) {
+        $lines = 0;
+        while ($lines < 64 && strlen($response) < 32768 && ($line = fgets($sock, 515)) !== false) {
             $response .= $line;
+            $lines++;
             if (strlen($line) >= 4 && $line[3] === ' ') {
                 break;
             }

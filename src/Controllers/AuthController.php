@@ -25,6 +25,58 @@ class AuthController
     private const DUMMY_HASH = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
 
     /**
+     * Resolve live user status/role/plan with a 10s local file cache (shared by JWT auth, Public API & Hosted Forms).
+     */
+    public static function getLiveUserStatus(string $userId): ?array
+    {
+        $dir = dirname(__DIR__, 2) . '/storage/cache/users';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        $file = $dir . '/' . hash('sha256', $userId) . '.json';
+        if (file_exists($file)) {
+            $mt = @filemtime($file);
+            if ($mt !== false && (time() - $mt) < 10) {
+                $cached = json_decode((string)@file_get_contents($file), true);
+                if (is_array($cached)) {
+                    return !empty($cached['_missing']) ? null : $cached;
+                }
+            }
+        }
+
+        try {
+            $doc = Database::users()->findOne(
+                ['_id' => new ObjectId($userId)],
+                ['projection' => ['role' => 1, 'status' => 1, 'username' => 1, 'plan' => 1]]
+            );
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        if (!$doc) {
+            @file_put_contents($file, json_encode(['_missing' => true]), LOCK_EX);
+            return null;
+        }
+
+        $state = [
+            'role'     => (string)($doc['role'] ?? 'user'),
+            'status'   => (string)($doc['status'] ?? 'active'),
+            'username' => (string)($doc['username'] ?? ''),
+            'plan'     => (string)($doc['plan'] ?? 'free'),
+        ];
+        @file_put_contents($file, json_encode($state), LOCK_EX);
+        return $state;
+    }
+
+    public static function invalidateUserStatusCache(string $userId): void
+    {
+        $file = dirname(__DIR__, 2) . '/storage/cache/users/' . hash('sha256', $userId) . '.json';
+        if (file_exists($file)) {
+            @unlink($file);
+        }
+    }
+
+    /**
      * GET /auth/challenge
      * Issue a single-use SVG CAPTCHA + SHA-256 Proof-of-Work challenge for registration.
      */
@@ -169,22 +221,32 @@ class AuthController
             Response::error('Invalid credentials', 401);
         }
 
-        // Per-account + IP lockout check BEFORE running bcrypt (prevents CPU exhaustion)
-        $accountKey = strtolower($username) . '|' . $ip;
-        $locked = RateLimiter::peek('auth_login_fail', $accountKey, 6, 900);
-        if (!$locked['allowed']) {
-            header('Retry-After: ' . $locked['retry_after']);
+        // Per-account + IP lockout AND global per-account distributed brute-force check BEFORE running bcrypt
+        $userLower = strtolower($username);
+        $accountKey = $userLower . '|' . $ip;
+        $lockedIp = RateLimiter::peek('auth_login_fail', $accountKey, 6, 900);
+        if (!$lockedIp['allowed']) {
+            header('Retry-After: ' . $lockedIp['retry_after']);
             Response::error(
                 'Too many failed login attempts. Account login temporarily locked.',
                 429,
-                ['retry_after' => $locked['retry_after']]
+                ['retry_after' => $lockedIp['retry_after']]
+            );
+        }
+        $lockedAcct = RateLimiter::peek('auth_login_acct', $userLower, 20, 900);
+        if (!$lockedAcct['allowed']) {
+            header('Retry-After: ' . $lockedAcct['retry_after']);
+            Response::error(
+                'Too many failed login attempts on this account. Please retry later.',
+                429,
+                ['retry_after' => $lockedAcct['retry_after']]
             );
         }
 
         $user = Database::users()->findOne(['username' => $username]);
         if (!$user) {
             // Try case-insensitive fallback
-            $user = Database::users()->findOne(['username_lower' => strtolower($username)]);
+            $user = Database::users()->findOne(['username_lower' => $userLower]);
         }
 
         $hash = $user['password_hash'] ?? self::DUMMY_HASH;
@@ -192,17 +254,19 @@ class AuthController
 
         if (!$user || !$verified) {
             $res = RateLimiter::hit('auth_login_fail', $accountKey, 6, 900);
+            $acctRes = RateLimiter::hit('auth_login_acct', $userLower, 20, 900);
             SecurityLogger::log('brute_force', $ip, [
                 'username'  => mb_substr($username, 0, 32),
-                'remaining' => $res['remaining'],
+                'remaining' => min($res['remaining'], $acctRes['remaining']),
             ]);
-            if (!$res['allowed']) {
+            if (!$res['allowed'] || !$acctRes['allowed']) {
                 RateLimiter::recordStrike($ip, 'login_brute_force', 2);
-                header('Retry-After: ' . $res['retry_after']);
+                $retry = max($res['retry_after'], $acctRes['retry_after'], 1);
+                header('Retry-After: ' . $retry);
                 Response::error(
                     'Too many failed login attempts. Account login temporarily locked.',
                     429,
-                    ['retry_after' => $res['retry_after']]
+                    ['retry_after' => $retry]
                 );
             }
             Response::error('Invalid credentials', 401);
@@ -212,8 +276,9 @@ class AuthController
             Response::error('Account is disabled. Please contact administrator.', 403);
         }
 
-        // Clear failed counter on success
+        // Clear failed counters on success
         RateLimiter::reset('auth_login_fail', $accountKey);
+        RateLimiter::reset('auth_login_acct', $userLower);
 
         // Update login metadata (best-effort)
         try {

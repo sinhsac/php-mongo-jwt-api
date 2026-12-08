@@ -19,7 +19,7 @@ class SchemaValidator
     {
         $dir = dirname(__DIR__, 2) . '/storage/cache/schemas';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0777, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir;
     }
