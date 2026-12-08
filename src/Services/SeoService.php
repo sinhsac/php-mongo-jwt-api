@@ -145,12 +145,12 @@ XML;
 
         if ($lang === 'en') {
             $title = 'Dynamic API Platform — REST API, Headless CMS, Analytics & Anti-DDoS Shield';
-            $desc  = 'Launch dynamic REST APIs on MongoDB Atlas with JWT auth, Public Analytics, Headless CMS, Hosted Forms, Telegram alerts, SMTP/DKIM email & multi-layer Anti-DDoS shield.';
+            $desc  = 'Launch dynamic REST APIs on MongoDB with JWT auth, Public Analytics, Headless CMS, Hosted Forms, Telegram alerts, SMTP/DKIM email & multi-layer Anti-DDoS shield.';
             $ogLocale = 'en_US';
             $ogLocaleAlt = 'vi_VN';
         } else {
             $title = 'Dynamic API Platform — Nền tảng REST API động, Analytics & Khiên Anti-DDoS';
-            $desc  = 'Khởi tạo REST API động tức thì trên MongoDB Atlas, tích hợp Public Analytics, Headless CMS, Hosted Form, cảnh báo Telegram, SMTP chống Spam và khiên Anti-DDoS đa tầng.';
+            $desc  = 'Khởi tạo REST API động tức thì trên MongoDB, tích hợp Public Analytics, Headless CMS, Hosted Form, cảnh báo Telegram, SMTP chống Spam và khiên Anti-DDoS đa tầng.';
             $ogLocale = 'vi_VN';
             $ogLocaleAlt = 'en_US';
         }
@@ -267,7 +267,7 @@ XML;
         $faqs = $lang === 'en' ? [
             [
                 'q' => 'What is Dynamic API Platform used for?',
-                'a' => 'Dynamic API Platform lets developers launch instant MongoDB Atlas REST APIs, collect website analytics via sendBeacon or pixel, serve Headless CMS content, publish anti-spam Hosted Forms, and receive instant Telegram or Webhook alerts without building a backend from scratch.',
+                'a' => 'Dynamic API Platform lets developers launch instant MongoDB REST APIs, collect website analytics via sendBeacon or pixel, serve Headless CMS content, publish anti-spam Hosted Forms, and receive instant Telegram or Webhook alerts without building a backend from scratch.',
             ],
             [
                 'q' => 'How does the Anti-DDoS and Anti-Spam protection work?',
@@ -280,7 +280,7 @@ XML;
         ] : [
             [
                 'q' => 'Dynamic API Platform dùng để làm gì?',
-                'a' => 'Dynamic API Platform giúp khởi tạo REST API động trên MongoDB Atlas tức thì, thu thập dữ liệu website (Analytics / Lead), làm Headless CMS, tạo biểu mẫu công khai Hosted Form chống spam và nhận thông báo Telegram / Webhook mà không cần tự viết backend.',
+                'a' => 'Dynamic API Platform giúp khởi tạo REST API động trên MongoDB tức thì, thu thập dữ liệu website (Analytics / Lead), làm Headless CMS, tạo biểu mẫu công khai Hosted Form chống spam và nhận thông báo Telegram / Webhook mà không cần tự viết backend.',
             ],
             [
                 'q' => 'Cơ chế chống DDoS và chống Spam hoạt động như thế nào?',
@@ -334,8 +334,8 @@ XML;
                     'url'                 => $canonical,
                     'image'               => $ogImage,
                     'description'         => $lang === 'en'
-                        ? 'Dynamic REST API, Public Analytics, Headless CMS, Hosted Forms & Pre-DB Anti-DDoS Platform built on PHP 8 and MongoDB Atlas.'
-                        : 'Nền tảng Dynamic REST API, Public Analytics, Headless CMS, Hosted Forms và Khiên Anti-DDoS trên PHP 8 và MongoDB Atlas.',
+                        ? 'Dynamic REST API, Public Analytics, Headless CMS, Hosted Forms & Pre-DB Anti-DDoS Platform built on PHP 8 and MongoDB.'
+                        : 'Nền tảng Dynamic REST API, Public Analytics, Headless CMS, Hosted Forms và Khiên Anti-DDoS trên PHP 8 và MongoDB.',
                     'offers'              => $offers,
                     'publisher'           => ['@id' => $base . '/#organization'],
                 ],
