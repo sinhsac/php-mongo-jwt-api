@@ -1,0 +1,45 @@
+Options -Indexes -MultiViews
+
+# Enforce max HTTP request body size (512 KB) at web-server level (Anti-DDoS)
+LimitRequestBody 524288
+
+RewriteEngine On
+
+# Pass Authorization header to PHP (Apache + PHP-FPM / CGI safe)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Block dangerous HTTP methods
+RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK|CONNECT)$ [NC]
+RewriteRule .* - [F,L]
+
+# Block dotfiles and sensitive backup/config extensions
+RewriteRule "(^|/)\." - [F,L]
+RewriteRule "\.(env|ini|log|sh|bak|sql|zip|tar|gz|yml|lock)$" - [F,L]
+
+# Redirect direct access to internal HTML templates
+RewriteRule ^landing\.html$ / [R=301,L]
+RewriteRule ^docs\.html$ /docs [R=301,L]
+RewriteRule ^form\.html$ / [R=301,L]
+
+# Serve real files or directories (e.g. /dashboard/)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Route everything else to front controller
+RewriteRule ^ index.php [QSA,L]
+
+# Baseline Security Headers (also applies to static dashboard files)
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+
+    # Prevent stale JS/CSS/HTML on mobile browsers after updates
+    <FilesMatch "\.(html|js|css)$">
+        Header always set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>

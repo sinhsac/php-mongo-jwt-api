@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="vi" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dynamic API Platform — REST API, Analytics &amp; Anti-DDoS Shield</title>
+  <meta name="description" content="Dynamic REST API platform on MongoDB Atlas with JWT, Public Analytics, Headless CMS, Hosted Forms, Telegram Alerts, and Multi-Layer Anti-DDoS & Anti-Spam Shield." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+              400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+              800: '#3730a3', 900: '#312e81'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .bg-grid {
+      background-image: radial-gradient(rgba(99, 102, 241, 0.14) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .dark .bg-grid {
+      background-image: radial-gradient(rgba(129, 140, 248, 0.14) 1px, transparent 1px);
+    }
+    .code-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .code-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 99px; }
+  </style>
+  <script>
+    if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <script src="./i18n.js?v=3.2"></script>
+</head>
+<body class="overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- ==================== NAVBAR ==================== -->
+  <header class="sticky top-0 z-50 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <a href="./" class="flex items-center gap-2.5 group shrink-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-brand-600/25 group-hover:scale-105 transition shrink-0">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div class="flex items-center">
+          <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white whitespace-nowrap">Dynamic API</span>
+          <span class="hidden sm:inline-block ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">v3.1</span>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+        <a href="#features" data-i18n="nav_features" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Tính năng</a>
+        <a href="#security" data-i18n="nav_security" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Khiên bảo mật</a>
+        <a href="#pricing" data-i18n="nav_pricing" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Bảng giá</a>
+        <a href="./docs" class="hover:text-brand-600 dark:hover:text-brand-400 transition inline-flex items-center gap-1">
+          <span data-i18n="api_docs">Tài liệu API</span>
+          <svg class="w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div id="status-pill" class="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="status-text" data-i18n="status_checking">Đang kiểm tra...</span>
+        </div>
+
+        <button id="lang-toggle" type="button" aria-label="Switch language"
+          class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+          VI
+        </button>
+
+        <button id="theme-toggle" type="button" aria-label="Toggle theme"
+          class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0">
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+
+        <a href="./dashboard/" data-i18n="login" class="hidden sm:inline-block text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-brand-600 dark:hover:text-brand-400 px-3 py-2 rounded-xl transition whitespace-nowrap">Đăng nhập</a>
+        <a href="./dashboard/#register" class="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 px-3 sm:px-4 py-2 rounded-xl shadow-sm shadow-brand-600/25 transition whitespace-nowrap">
+          <span data-i18n="get_started">Bắt đầu</span>
+          <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HERO SECTION ==================== -->
+  <section class="relative overflow-hidden bg-grid">
+    <div class="pointer-events-none absolute inset-x-0 -top-40 -z-10 flex justify-center overflow-hidden blur-3xl">
+      <div class="h-80 w-[44rem] rounded-full bg-gradient-to-r from-brand-500/25 via-sky-400/20 to-emerald-400/20 dark:from-brand-500/20 dark:via-indigo-500/15 dark:to-emerald-500/15"></div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <!-- Left Copy -->
+        <div class="lg:col-span-6 min-w-0 space-y-5 sm:space-y-6">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl sm:rounded-full text-[11px] sm:text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-slate-700 dark:text-slate-200 max-w-full">
+            <span class="inline-flex w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
+            <span class="leading-snug" data-i18n="hero_badge">Anti-DDoS Pre-DB • Anti-Spam CAPTCHA + PoW • SaaS Ready</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-[1.12] break-words">
+            <span data-i18n="hero_h1_pre">Nền tảng </span><span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-indigo-500 to-sky-500" data-i18n="hero_h1_highlight">Dynamic API</span><span data-i18n="hero_h1_post"> &amp; Thu thập dữ liệu chuẩn doanh nghiệp</span>
+          </h1>
+
+          <p class="text-sm sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl" data-i18n="hero_desc">
+            Khởi tạo REST API động tức thì trên MongoDB Atlas, tích hợp Public Analytics, Headless CMS, Hosted Form, cảnh báo Telegram và lớp khiên chống DDoS &amp; spam đăng ký đa tầng.
+          </p>
+
+          <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
+            <a href="./dashboard/" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 shadow-lg shadow-brand-600/25 transition">
+              <span data-i18n="hero_cta_dash">Mở Dashboard quản trị</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            </a>
+            <a href="./docs" class="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:border-brand-400 dark:hover:border-brand-500 shadow-sm transition">
+              <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <span data-i18n="hero_cta_docs">Tài liệu API tương tác</span>
+            </a>
+          </div>
+
+          <!-- Trust Badges -->
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-5 border-t border-slate-200/80 dark:border-slate-800/80 max-w-lg">
+            <div>
+              <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_1_val">&lt;1ms</p>
+              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_1_lbl">Chặn DDoS tại biên</p>
+            </div>
+            <div>
+              <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_2_val">5 lớp</p>
+              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_2_lbl">Chống Spam Register</p>
+            </div>
+            <div>
+              <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_3_val">SHA-256</p>
+              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_3_lbl">Mã hóa Key &amp; PoW</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Interactive Code Card -->
+        <div class="lg:col-span-6 min-w-0 w-full">
+          <div class="rounded-2xl bg-slate-900 text-slate-100 border border-slate-800 shadow-2xl shadow-slate-900/25 overflow-hidden max-w-full">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-3 bg-slate-950/80 border-b border-slate-800">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="hidden sm:flex items-center gap-1.5 mr-1">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+                </div>
+                <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 text-[11px] sm:text-xs">
+                  <button data-tab="beacon" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium bg-brand-600 text-white transition whitespace-nowrap">JS Beacon</button>
+                  <button data-tab="pixel" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white transition whitespace-nowrap">Pixel 1x1</button>
+                  <button data-tab="crud" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white transition whitespace-nowrap">REST CRUD</button>
+                </div>
+              </div>
+              <button id="copy-code" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white px-2.5 py-1 rounded-lg hover:bg-slate-800 transition shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                <span id="copy-label" data-i18n="copy">Sao chép</span>
+              </button>
+            </div>
+            <pre id="code-display" class="code-scroll p-4 sm:p-5 text-[11px] sm:text-[13px] leading-relaxed font-mono overflow-x-auto max-w-full text-slate-200"></pre>
+            <div class="px-4 sm:px-5 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <span class="inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                Exact-Origin CORS &amp; Rate-Limited
+              </span>
+              <span id="endpoint-badge" class="font-mono text-brand-400 truncate max-w-full"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FEATURES BENTO GRID ==================== -->
+  <section id="features" class="py-20 bg-white dark:bg-slate-900/50 border-y border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-2xl">
+        <p class="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400" data-i18n="feat_eyebrow">Tính năng cốt lõi</p>
+        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="feat_title">Mọi thứ bạn cần để vận hành API an toàn &amp; linh hoạt</h2>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="feat_sub">Thiết kế tối ưu cho tốc độ phát triển nhanh nhưng không đánh đổi độ an toàn ở môi trường production.</p>
+      </div>
+
+      <div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-brand-100 dark:bg-brand-950 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f1_title">Dynamic CRUD, Strict Schema &amp; Auto-TTL</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f1_desc"></p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f2_title">Public Analytics, Headless CMS &amp; Batch</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f2_desc"></p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f3_title">Khiên Chống DDoS Pre-DB</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f3_desc"></p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f4_title">Chống Spam Register 5 Tầng &amp; Invite-Only</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f4_desc"></p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f5_title">Hosted Forms &amp; Cảnh báo Telegram / Webhook</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f5_desc"></p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f6_title">Multi-Project Workspace &amp; SaaS Quotas</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f6_desc"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECURITY ARCHITECTURE ==================== -->
+  <section id="security" class="py-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto">
+        <p class="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400" data-i18n="sec_eyebrow">Kiến trúc phòng thủ chuyên sâu</p>
+        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="sec_title">Luồng lọc tấn công trước khi chạm cơ sở dữ liệu</h2>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="sec_sub"></p>
+      </div>
+
+      <div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <span class="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">01 / EDGE</span>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s1_title">Apache &amp; Header Guard</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s1_desc"></p>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <span class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">02 / SHIELD</span>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s2_title">Rate Limit &amp; Auto-Ban</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s2_desc"></p>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <span class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">03 / ANTI-BOT</span>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s3_title">CAPTCHA + PoW</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s3_desc"></p>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <span class="text-xs font-mono font-bold text-sky-600 dark:text-sky-400">04 / AUTH</span>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s4_title">JWT, Scopes &amp; Quotas</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s4_desc"></p>
+        </div>
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <span class="text-xs font-mono font-bold text-violet-600 dark:text-violet-400">05 / DATA</span>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s5_title">Sanitized MongoDB</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s5_desc"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PRICING & PLANS (LIVE FROM /plans) ==================== -->
+  <section id="pricing" class="py-20 bg-white dark:bg-slate-900/50 border-y border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="text-center max-w-2xl mx-auto">
+        <p class="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400" data-i18n="price_eyebrow">Bảng giá &amp; Gói dịch vụ</p>
+        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="price_title">Linh hoạt theo quy mô dự án của bạn</h2>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="price_sub"></p>
+      </div>
+
+      <div id="pricing-grid" class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch"></div>
+    </div>
+  </section>
+
+  <!-- ==================== QUICKSTART ==================== -->
+  <section id="quickstart" class="py-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 p-6 sm:p-12 text-white border border-slate-800 shadow-xl">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7 min-w-0 space-y-4">
+            <h2 class="text-2xl sm:text-3xl font-bold tracking-tight" data-i18n="qs_title">Sẵn sàng triển khai trong 3 bước đơn giản</h2>
+            <p class="text-slate-300 text-sm sm:text-base max-w-xl" data-i18n="qs_sub"></p>
+            <div class="grid sm:grid-cols-3 gap-4 pt-4">
+              <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <span class="text-xs font-mono text-brand-300" data-i18n="qs_s1">Bước 1</span>
+                <p class="mt-1 font-semibold text-sm" data-i18n="qs_s1_t">Đăng ký tài khoản</p>
+                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s1_d"></p>
+              </div>
+              <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <span class="text-xs font-mono text-brand-300" data-i18n="qs_s2">Bước 2</span>
+                <p class="mt-1 font-semibold text-sm" data-i18n="qs_s2_t">Tạo Project &amp; Key</p>
+                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s2_d"></p>
+              </div>
+              <div class="bg-white/5 border border-white/10 rounded-xl p-4">
+                <span class="text-xs font-mono text-brand-300" data-i18n="qs_s3">Bước 3</span>
+                <p class="mt-1 font-semibold text-sm" data-i18n="qs_s3_t">Thu thập &amp; Giám sát</p>
+                <p class="mt-1 text-xs text-slate-400" data-i18n="qs_s3_d"></p>
+              </div>
+            </div>
+          </div>
+          <div class="lg:col-span-5 min-w-0 flex flex-col sm:flex-row lg:flex-col gap-3 lg:items-end">
+            <a href="./dashboard/#register" data-i18n="qs_btn_reg" class="w-full sm:w-auto lg:w-64 text-center px-6 py-3.5 rounded-xl bg-white text-slate-900 font-semibold text-sm hover:bg-slate-100 shadow-lg transition">
+              Tạo tài khoản miễn phí
+            </a>
+            <a href="./dashboard/" data-i18n="qs_btn_login" class="w-full sm:w-auto lg:w-64 text-center px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm transition">
+              Đăng nhập Dashboard
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="py-10 border-t border-slate-200/80 dark:border-slate-800/80 text-sm text-slate-500 dark:text-slate-400">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-center sm:text-left">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+        <span class="font-semibold text-slate-800 dark:text-slate-200">Dynamic API Platform</span>
+        <span class="text-xs sm:text-sm">&bull; PHP 8 + MongoDB Atlas + Security Shield</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-5">
+        <a href="./dashboard/" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Dashboard</a>
+        <a href="./docs" data-i18n="api_docs" class="hover:text-brand-600 dark:hover:text-brand-400 transition">API Docs</a>
+        <a href="#pricing" data-i18n="nav_pricing" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Pricing</a>
+        <a href="./openapi.yaml" target="_blank" class="hover:text-brand-600 dark:hover:text-brand-400 transition">OpenAPI YAML</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const base = location.pathname.replace(/\/$/, '');
+      const originBase = location.origin + base;
+      document.getElementById('endpoint-badge').textContent = originBase;
+
+      let lang = I18N.applyDom();
+      let liveLatencyMs = null;
+      let healthOk = null;
+      let plansData = {
+        free: { id: 'free', label: 'Free', price_usd: 0, price_vnd: 0, description_vi: 'Phù hợp dự án cá nhân, thử nghiệm API & blog nhỏ.', description_en: 'Ideal for personal projects, API prototyping & small blogs.', highlighted: false, documents: 5000, api_keys: 5, schemas: 8, webhooks: 3, projects: 2, public_req_month: 25000 },
+        pro: { id: 'pro', label: 'Pro', price_usd: 9, price_vnd: 199000, description_vi: 'Dành cho website sản phẩm, Headless CMS & thu thập lead tự động.', description_en: 'Built for production websites, Headless CMS & automated lead capture.', highlighted: true, documents: 100000, api_keys: 30, schemas: 50, webhooks: 15, projects: 10, public_req_month: 500000 },
+        business: { id: 'business', label: 'Business', price_usd: 29, price_vnd: 699000, description_vi: 'Hạn mức lớn cho doanh nghiệp, agency đa dự án & lưu lượng cao.', description_en: 'High-volume quotas for businesses, multi-project agencies & teams.', highlighted: false, documents: 1000000, api_keys: 100, schemas: 200, webhooks: 50, projects: 50, public_req_month: 5000000 }
+      };
+
+      function updateLangButton() {
+        document.getElementById('lang-toggle').textContent = lang === 'vi' ? 'EN' : 'VI';
+      }
+
+      function renderStatus() {
+        const el = document.getElementById('status-text');
+        if (healthOk === true) el.textContent = `${I18N.t('status_online', lang)} • ${liveLatencyMs}ms`;
+        else if (healthOk === false) el.textContent = I18N.t('status_offline', lang);
+        else el.textContent = I18N.t('status_checking', lang);
+      }
+
+      function renderPricing() {
+        const grid = document.getElementById('pricing-grid');
+        const order = ['free', 'pro', 'business'];
+        grid.innerHTML = order.map((key) => {
+          const p = plansData[key];
+          if (!p) return '';
+          const desc = lang === 'en' ? (p.description_en || p.description_vi || '') : (p.description_vi || p.description_en || '');
+          const priceStr = I18N.formatPrice(p, lang);
+          const isFree = (lang === 'vi' ? Number(p.price_vnd) : Number(p.price_usd)) <= 0;
+          const borderCls = p.highlighted
+            ? 'border-2 border-brand-600 dark:border-brand-500 shadow-xl shadow-brand-600/10 ring-1 ring-brand-600/10'
+            : 'border border-slate-200 dark:border-slate-800';
+          const btnCls = p.highlighted
+            ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-600/25'
+            : 'bg-slate-900 dark:bg-slate-800 hover:bg-brand-600 text-white';
+
+          const rows = [
+            [I18N.t('quota_docs', lang), Number(p.documents || 0).toLocaleString()],
+            [I18N.t('quota_pub_req', lang), Number(p.public_req_month || 0).toLocaleString()],
+            [I18N.t('quota_keys', lang), Number(p.api_keys || 0).toLocaleString()],
+            [I18N.t('quota_schemas', lang), Number(p.schemas || 0).toLocaleString()],
+            [I18N.t('quota_webhooks', lang), Number(p.webhooks || 0).toLocaleString()],
+            [I18N.t('quota_projects', lang), Number(p.projects || 0).toLocaleString()],
+          ];
+
+          return `
+            <div class="relative rounded-2xl bg-white dark:bg-slate-900 ${borderCls} p-6 sm:p-7 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-lg font-bold text-slate-900 dark:text-white">${p.label}</h3>
+                  ${p.highlighted ? `<span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300">${I18N.t('popular', lang)}</span>` : ''}
+                </div>
+                <p class="mt-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 min-h-[2.5rem]">${desc}</p>
+                <div class="mt-5 flex items-baseline gap-1.5">
+                  <span class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">${priceStr}</span>
+                  ${!isFree ? `<span class="text-xs text-slate-500">${I18N.t('per_month', lang)}</span>` : ''}
+                </div>
+                <ul class="mt-6 space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 pt-5">
+                  ${rows.map(([lbl, val]) => `
+                    <li class="flex items-center justify-between gap-2">
+                      <span class="inline-flex items-center gap-2">
+                        <span class="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
+                        <span>${lbl}</span>
+                      </span>
+                      <strong class="font-mono text-slate-900 dark:text-white">${val}</strong>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+              <a href="${isFree ? './dashboard/#register' : `./dashboard/?plan=${key}#register`}" class="mt-7 w-full text-center py-3 rounded-xl text-sm font-semibold transition ${btnCls}">
+                ${isFree ? I18N.t('price_cta_free', lang) : I18N.t('price_cta_paid', lang)}
+              </a>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const snippets = {
+        beacon: `// CORS-safe sendBeacon tracking — survives tab close
+const API_BASE = '${originBase}';
+const API_KEY  = 'ak_your_api_key_here';
+
+function track(schema, data) {
+  const payload = JSON.stringify({ schema, data, beacon: true });
+  const url = \`\${API_BASE}/public/collect?api_key=\${API_KEY}\`;
+  if (navigator.sendBeacon) {
+    navigator.sendBeacon(url, new Blob([payload], { type: 'application/json' }));
+  } else {
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true });
+  }
+}
+
+track('pageviews', { path: location.pathname, title: document.title });`,
+        pixel: `<!-- Ultra-light 1x1 Tracking Pixel (zero JS required) -->
+<img
+  src="${originBase}/public/pixel.gif?api_key=ak_your_api_key_here&schema=pageviews&t=Home"
+  width="1"
+  height="1"
+  alt=""
+  style="display:none"
+/>`,
+        crud: `# 1. Login to obtain JWT token
+TOKEN=$(curl -s -X POST "${originBase}/login" \\
+  -H "Content-Type: application/json" \\
+  -d '{"username":"demo","password":"YourPassword123"}' | jq -r .token)
+
+# 2. Create document in workspace 'shop'
+curl -X POST "${originBase}/data/orders" \\
+  -H "Authorization: Bearer $TOKEN" -H "X-Project-Id: shop" \\
+  -H "Content-Type: application/json" \\
+  -d '{"customer":"Alex","amount":490000,"status":"paid"}'
+
+# 3. Search & project fields safely
+curl "${originBase}/data/orders?q=alex&fields=customer,amount,status" \\
+  -H "Authorization: Bearer $TOKEN" -H "X-Project-Id: shop"`
+      };
+
+      const codeDisplay = document.getElementById('code-display');
+      const tabs = document.querySelectorAll('.code-tab');
+      let currentTab = 'beacon';
+
+      function renderTab(name) {
+        currentTab = name;
+        codeDisplay.textContent = snippets[name];
+        tabs.forEach((btn) => {
+          const active = btn.dataset.tab === name;
+          btn.className = active
+            ? 'code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium bg-brand-600 text-white transition whitespace-nowrap'
+            : 'code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white transition whitespace-nowrap';
+        });
+      }
+
+      tabs.forEach((btn) => btn.addEventListener('click', () => renderTab(btn.dataset.tab)));
+      renderTab('beacon');
+      updateLangButton();
+      renderPricing();
+
+      document.getElementById('lang-toggle').addEventListener('click', () => {
+        lang = I18N.applyDom(lang === 'vi' ? 'en' : 'vi');
+        updateLangButton();
+        renderPricing();
+        renderStatus();
+      });
+
+      document.getElementById('copy-code').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(snippets[currentTab]);
+          const lbl = document.getElementById('copy-label');
+          lbl.textContent = I18N.t('copied', lang);
+          setTimeout(() => (lbl.textContent = I18N.t('copy', lang)), 1800);
+        } catch (e) {}
+      });
+
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      });
+
+      // Live health ping
+      const t0 = performance.now();
+      fetch(base + '/health', { headers: { Accept: 'application/json' } })
+        .then((r) => r.json())
+        .then((d) => {
+          liveLatencyMs = Math.round(performance.now() - t0);
+          healthOk = !!(d && d.status === 'ok');
+          renderStatus();
+        })
+        .catch(() => { healthOk = false; renderStatus(); });
+
+      // Load live Admin-configured plans from /plans
+      fetch(base + '/plans')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d && d.plans) {
+            plansData = d.plans;
+            renderPricing();
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

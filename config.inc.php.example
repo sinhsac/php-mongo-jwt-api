@@ -1,0 +1,38 @@
+<?php
+/**
+ * Copy this file to config.inc.php and fill in the values.
+ * config.inc.php is the primary configuration (recommended).
+ * .env is still supported as optional override if present.
+ */
+return [
+    // MongoDB Atlas connection string
+    // Example: mongodb+srv://user:pass@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+    'mongodb_uri' => 'mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority',
+
+    // Database name
+    'mongodb_db'  => 'dynamic_api',
+
+    // JWT secret - use a long random string in production
+    // Generate: openssl rand -hex 32
+    'jwt_secret'  => 'change-this-to-a-very-long-random-secret-key-at-least-32-chars',
+
+    // JWT expiration in seconds (default 24h)
+    'jwt_exp'     => 86400,
+
+    // Base path if deployed under subdirectory, e.g. /xyz (no trailing slash). Leave empty for root.
+    'base_path'   => '',
+
+    // App environment
+    'app_env'     => 'production',
+
+    // Debug mode (show detailed errors — MUST be false in production)
+    'app_debug'   => false,
+
+    // Reverse proxy IPs/CIDRs trusted for X-Forwarded-For / CF-Connecting-IP
+    // Example when behind local Nginx or Cloudflare: ['127.0.0.1', '::1']
+    'trusted_proxies' => [],
+
+    // Extra allowed origins for private JWT endpoints (same-origin is always allowed)
+    // Example: ['https://app.yourdomain.com']
+    'cors_origins' => [],
+];

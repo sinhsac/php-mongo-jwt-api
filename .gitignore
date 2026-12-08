@@ -1,0 +1,15 @@
+/vendor/
+/.env
+/.env.*
+!/.env.example
+/config.inc.php
+/storage/
+.DS_Store
+Thumbs.db
+*.log
+*.bak
+*.swp
+*.pem
+*.key
+.idea/
+.vscode/

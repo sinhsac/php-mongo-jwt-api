@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="vi" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Dashboard — Dynamic API Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+              400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+              800: '#3730a3', 900: '#312e81'
+            }
+          }
+        }
+      }
+    };
+    if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=3.2" />
+  <script src="../i18n.js?v=3.2"></script>
+  <script src="./app.js?v=3.2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="h-full overflow-x-hidden bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white" x-data="app()" x-cloak>
+
+  <!-- ==================== TOAST NOTIFICATIONS ==================== -->
+  <div class="fixed top-4 right-4 z-[100] space-y-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none">
+    <template x-for="t in toasts" :key="t.id">
+      <div class="pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition"
+        :class="{
+          'bg-white dark:bg-slate-900 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300': t.type==='success',
+          'bg-white dark:bg-slate-900 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300': t.type==='error',
+          'bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300': t.type==='warning'
+        }">
+        <svg x-show="t.type==='success'" class="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <svg x-show="t.type==='error'" class="w-5 h-5 text-rose-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <svg x-show="t.type==='warning'" class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        <span class="flex-1" x-text="t.message"></span>
+      </div>
+    </template>
+  </div>
+
+  <!-- ==================== AUTH PORTAL (SPLIT SCREEN) ==================== -->
+  <div x-show="!token" class="min-h-full grid lg:grid-cols-12">
+    <!-- Left Brand Showcase (Desktop) -->
+    <div class="hidden lg:flex lg:col-span-5 bg-gradient-to-br from-slate-900 via-brand-950 to-slate-900 text-white p-12 flex-col justify-between auth-pattern relative overflow-hidden">
+      <div class="relative z-10">
+        <a :href="base + '/'" class="inline-flex items-center gap-3 group">
+          <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-lg shadow-brand-600/40">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </div>
+          <div>
+            <p class="font-bold text-lg tracking-tight">Dynamic API</p>
+            <p class="text-[11px] text-brand-300" x-text="t('brand_sub')"></p>
+          </div>
+        </a>
+
+        <div class="mt-16 space-y-5">
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 border border-white/15 text-emerald-300">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span x-text="t('auth_showcase_badge')"></span>
+          </span>
+          <h1 class="text-3xl font-extrabold leading-tight tracking-tight" x-text="t('auth_showcase_title')"></h1>
+          <p class="text-sm text-slate-300 leading-relaxed" x-text="t('auth_showcase_desc')"></p>
+        </div>
+
+        <div class="mt-10 space-y-3.5 text-sm text-slate-200">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-emerald-400 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            </span>
+            <span x-text="t('auth_b1')"></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-sky-400 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+            </span>
+            <span x-text="t('auth_b2')"></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center text-brand-300 shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+            </span>
+            <span x-text="t('auth_b3')"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 flex items-center justify-between text-xs text-slate-400 pt-8 border-t border-white/10">
+        <span>Dynamic API Platform v3.1</span>
+        <a :href="base + '/'" class="text-slate-300 hover:text-white transition" x-text="t('auth_back_home')"></a>
+      </div>
+    </div>
+
+    <!-- Right Auth Form -->
+    <div class="lg:col-span-7 flex flex-col justify-center px-4 py-8 sm:px-8 relative">
+      <div class="absolute top-4 right-4 flex items-center gap-2">
+        <a :href="base + '/'" class="text-xs font-medium text-slate-500 hover:text-brand-600 dark:text-slate-400 px-3 py-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 transition" x-text="t('home')"></a>
+        <button @click="toggleLang()" type="button" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" x-text="lang==='vi' ? 'EN' : 'VI'"></button>
+        <button @click="toggleTheme()" type="button" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg x-show="dark" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg x-show="!dark" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+
+      <div class="mx-auto w-full max-w-md">
+        <div class="lg:hidden text-center mb-6">
+          <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-600/30">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </div>
+          <h1 class="mt-3 text-xl font-bold text-slate-900 dark:text-white">Dynamic API Platform</h1>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 sm:p-8">
+          <div class="mb-6">
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white" x-text="authMode==='login' ? t('auth_welcome') : t('auth_create_acc')"></h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" x-text="authMode==='login' ? t('auth_login_sub') : t('auth_reg_sub')"></p>
+          </div>
+
+          <!-- Auth Tabs -->
+          <div class="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 mb-6">
+            <button type="button" @click="switchAuthMode('login')"
+              :class="authMode==='login' ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'"
+              class="py-2 text-sm font-semibold rounded-lg transition" x-text="t('login')"></button>
+            <button type="button" @click="switchAuthMode('register')"
+              :class="authMode==='register' ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'"
+              class="py-2 text-sm font-semibold rounded-lg transition" x-text="t('register')"></button>
+          </div>
+
+          <!-- Registration disabled notice -->
+          <div x-show="authMode==='register' && challenge && !challenge.registration_enabled"
+               class="mb-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3.5 text-xs text-amber-800 dark:text-amber-300" x-text="t('auth_reg_closed')"></div>
+
+          <form @submit.prevent="authMode==='login' ? doLogin() : doRegister()" class="space-y-4">
+            <!-- Honeypot field (hidden from humans) -->
+            <div class="hp-trap" aria-hidden="true">
+              <label for="website_url">Website</label>
+              <input id="website_url" name="website_url" type="text" tabindex="-1" autocomplete="off" x-model="form.website_url" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tên đăng nhập</label>
+              <input x-model="form.username" type="text" required autocomplete="username" minlength="3" maxlength="32"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                placeholder="vd: nguyenvana">
+            </div>
+
+            <div x-show="authMode==='register'">
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Email <span class="text-slate-400 font-normal" x-text="challenge?.require_email ? '(bắt buộc)' : '(tuỳ chọn, chặn email tạm)'"></span>
+              </label>
+              <input x-model="form.email" type="email" autocomplete="email" :required="authMode==='register' && challenge?.require_email"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                placeholder="you@domain.com">
+            </div>
+
+            <div x-show="authMode==='register' && (!challenge || challenge.registration_enabled)">
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                Mã mời (Invite Code)
+                <span class="font-normal" :class="challenge?.registration_mode==='invite_only' ? 'text-amber-600 font-semibold' : 'text-slate-400'"
+                      x-text="challenge?.registration_mode==='invite_only' ? '(bắt buộc)' : '(tuỳ chọn — nhập để nhận gói Pro)'"></span>
+              </label>
+              <input x-model="form.invite_code" type="text" maxlength="32" autocomplete="off"
+                :required="authMode==='register' && challenge?.registration_mode==='invite_only'"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                placeholder="vd: INV-8A9B2C3D">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Mật khẩu</label>
+              <div class="relative">
+                <input x-model="form.password" :type="showPassword ? 'text' : 'password'" required
+                  :autocomplete="authMode==='login' ? 'current-password' : 'new-password'"
+                  class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-3.5 pr-10 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
+                  placeholder="••••••••">
+                <button type="button" @click="showPassword=!showPassword" class="absolute inset-y-0 right-0 px-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                  <svg x-show="!showPassword" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                  <svg x-show="showPassword" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                </button>
+              </div>
+              <!-- Password Strength Meter (Register) -->
+              <div x-show="authMode==='register' && form.password.length > 0" class="mt-2 space-y-1">
+                <div class="grid grid-cols-4 gap-1">
+                  <template x-for="i in 4" :key="i">
+                    <div class="h-1 rounded-full transition" :class="passwordStrength.score >= i ? passwordStrength.color : 'bg-slate-200 dark:bg-slate-800'"></div>
+                  </template>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400" x-text="passwordStrength.label"></p>
+              </div>
+            </div>
+
+            <!-- Anti-Spam Verification Widget (Register Only) -->
+            <div x-show="authMode==='register' && (!challenge || challenge.registration_enabled)"
+                 class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/70 p-3.5 space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                  <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                  Xác thực chống Spam
+                </span>
+                <button type="button" @click="loadChallenge()" :disabled="challengeLoading"
+                  class="text-brand-600 hover:text-brand-700 dark:text-brand-400 font-medium inline-flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" :class="challengeLoading && 'animate-spin'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                  Đổi mã
+                </button>
+              </div>
+
+              <!-- Visual SVG CAPTCHA -->
+              <div x-show="challenge && challenge.captcha_enabled" class="flex flex-col sm:flex-row items-center gap-2.5">
+                <img :src="challenge?.captcha_svg" alt="CAPTCHA" class="h-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-white select-none shrink-0" />
+                <input x-model="form.captcha_answer" type="text" maxlength="8" autocomplete="off"
+                  :required="authMode==='register' && challenge?.captcha_enabled"
+                  class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm font-mono uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  placeholder="Nhập 5 ký tự">
+              </div>
+
+              <!-- Browser PoW Status Pill -->
+              <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/70 dark:border-slate-800">
+                <span class="inline-flex items-center gap-1.5"
+                  :class="powStatus==='solved' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'">
+                  <span class="w-2 h-2 rounded-full" :class="powStatus==='solved' ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'"></span>
+                  <span x-text="powStatus==='solved' ? 'Đã xác thực trình duyệt (SHA-256 PoW)' : 'Đang xác thực trình duyệt...'"></span>
+                </span>
+                <span class="font-mono text-slate-400" x-show="challenge?.pow_difficulty" x-text="(challenge?.pow_difficulty || 0) + 'b'"></span>
+              </div>
+            </div>
+
+            <div x-show="authError" class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 font-medium" x-text="authError"></div>
+
+            <button type="submit" :disabled="loading || (authMode==='register' && (powStatus==='solving' || (challenge && !challenge.registration_enabled)))"
+              class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold py-3 text-sm shadow-sm shadow-brand-600/25 transition">
+              <span x-show="!loading" x-text="authMode==='login' ? t('auth_btn_login') : t('auth_btn_reg')"></span>
+              <span x-show="loading" x-text="t('loading')"></span>
+            </button>
+          </form>
+        </div>
+
+        <p class="mt-5 text-center text-xs text-slate-400" x-text="t('auth_footer')"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN DASHBOARD SHELL ==================== -->
+  <div x-show="token" class="min-h-full flex">
+    <!-- Sidebar (Desktop & Mobile Slide-over) -->
+    <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+      class="fixed lg:sticky top-0 inset-y-0 left-0 z-40 w-64 h-screen bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform transition-transform lg:translate-x-0 shrink-0">
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <a :href="base + '/'" class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-500 text-white flex items-center justify-center shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </div>
+          <span class="font-bold text-slate-900 dark:text-white tracking-tight">Dynamic API</span>
+        </a>
+        <button @click="sidebarOpen=false" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Multi-Project Workspace Switcher (Mobile-optimized touch targets) -->
+      <div class="px-3 pt-3 pb-1 border-b border-slate-100 dark:border-slate-800/80">
+        <div class="flex items-center justify-between px-1 mb-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400" x-text="t('ws_label')"></span>
+          <div class="flex items-center gap-1">
+            <button type="button" x-show="activeProject !== 'default'" @click="sidebarOpen=false; deleteActiveProject()"
+              class="text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2 py-1 rounded-lg" x-text="t('delete')"></button>
+            <button type="button" @click="openProjectModal()"
+              class="text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/50 hover:bg-brand-100 px-2.5 py-1 rounded-lg transition" x-text="t('ws_new')"></button>
+          </div>
+        </div>
+        <select :value="activeProject" @change="switchProject($event.target.value)"
+          class="w-full mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+          <template x-for="p in projects" :key="p.slug">
+            <option :value="p.slug" x-text="p.name + ' (' + p.slug + ')'"></option>
+          </template>
+        </select>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <p class="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400" x-text="t('ws_group_main')"></p>
+        <template x-for="item in menu.filter(m => !m.adminOnly)" :key="item.id">
+          <button type="button" @click="navigate(item.id)"
+            :class="page===item.id ? 'bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70'"
+            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition">
+            <!-- crisp icons by id -->
+            <svg x-show="item.id==='dashboard'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            <svg x-show="item.id==='keys'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+            <svg x-show="item.id==='schemas'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            <svg x-show="item.id==='data'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+            <svg x-show="item.id==='live'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <svg x-show="item.id==='webhooks'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <svg x-show="item.id==='playground'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <svg x-show="item.id==='profile'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+            <span x-text="t(item.labelKey)"></span>
+          </button>
+        </template>
+
+        <template x-if="user?.role==='admin'">
+          <div class="pt-4 space-y-1">
+            <p class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400" x-text="t('ws_group_admin')"></p>
+            <template x-for="item in menu.filter(m => m.adminOnly)" :key="item.id">
+              <button type="button" @click="navigate(item.id)"
+                :class="page===item.id ? 'bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70'"
+                class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition">
+                <svg x-show="item.id==='users'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <svg x-show="item.id==='invites'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"/></svg>
+                <svg x-show="item.id==='plans'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg x-show="item.id==='mail'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <svg x-show="item.id==='security'" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                <span class="flex-1 text-left" x-text="t(item.labelKey)"></span>
+                <span x-show="item.id==='plans' && pendingPlanReqCount > 0" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white" x-text="pendingPlanReqCount"></span>
+              </button>
+            </template>
+          </div>
+        </template>
+      </nav>
+
+      <!-- Sidebar Footer User Card -->
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-3 p-2 rounded-xl bg-slate-50 dark:bg-slate-950/60">
+          <div class="w-9 h-9 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center uppercase shrink-0"
+               x-text="(user?.username || 'U').slice(0,2)"></div>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold text-slate-900 dark:text-white truncate" x-text="user?.username"></p>
+            <p class="text-[11px] text-slate-500 capitalize" x-text="user?.role"></p>
+          </div>
+          <button @click="logout()" title="Đăng xuất" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Overlay -->
+    <div x-show="sidebarOpen" @click="sidebarOpen=false" class="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-30 lg:hidden"></div>
+
+    <!-- Right Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button @click="sidebarOpen=true" class="lg:hidden p-2 -ml-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <h1 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white truncate"
+              x-text="t(menu.find(m => m.id===page)?.labelKey || 'dashboard')"></h1>
+          <span x-show="user?.role==='admin' && stats?.settings?.under_attack_mode"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>
+            Under Attack Mode
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <a :href="base + '/docs'" target="_blank" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 px-3 py-1.5 rounded-xl border border-brand-200/70 dark:border-brand-800/70 transition">
+            <span x-text="t('api_docs')"></span>
+            <svg class="w-3.5 h-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          </a>
+          <button type="button" @click="toggleLang()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" x-text="lang==='vi' ? 'EN' : 'VI'"></button>
+          <button type="button" @click="toggleTheme()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            <svg x-show="dark" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg x-show="!dark" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 p-4 sm:p-6 pb-24 lg:pb-8 max-w-6xl w-full mx-auto space-y-6">
+
+        <!-- ==================== PAGE: OVERVIEW ==================== -->
+        <section x-show="page==='dashboard'" class="space-y-6">
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <template x-for="c in summaryCards" :key="c.label">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <p class="text-xs font-semibold text-slate-500 dark:text-slate-400" x-text="c.label"></p>
+                  <span class="w-2.5 h-2.5 rounded-full"
+                    :class="{
+                      'bg-brand-500': c.tone==='indigo',
+                      'bg-sky-500': c.tone==='sky',
+                      'bg-emerald-500': c.tone==='emerald',
+                      'bg-rose-500': c.tone==='rose',
+                      'bg-amber-500': c.tone==='amber'
+                    }"></span>
+                </div>
+                <p class="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white" x-text="c.value"></p>
+                <p class="mt-1 text-xs text-slate-400" x-text="c.sub"></p>
+              </div>
+            </template>
+          </div>
+
+          <!-- Analytics Charts Row -->
+          <div class="grid lg:grid-cols-12 gap-5">
+            <!-- 7/14/30-Day Traffic Bar Chart -->
+            <div class="lg:col-span-8 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white">Lưu lượng dữ liệu ghi nhận</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Tổng <strong class="text-slate-800 dark:text-slate-200" x-text="analytics.period_total ?? 0"></strong> bản ghi
+                    (<span class="text-brand-600 dark:text-brand-400 font-semibold" x-text="analytics.period_public ?? 0"></span> public)
+                  </p>
+                </div>
+                <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+                  <button @click="loadAnalytics(7)" :class="analyticsDays===7 ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-2.5 py-1 rounded-lg transition">7N</button>
+                  <button @click="loadAnalytics(14)" :class="analyticsDays===14 ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-2.5 py-1 rounded-lg transition">14N</button>
+                  <button @click="loadAnalytics(30)" :class="analyticsDays===30 ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-2.5 py-1 rounded-lg transition">30N</button>
+                </div>
+              </div>
+
+              <!-- Hover readout -->
+              <div class="h-5 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-3 text-[11px] text-slate-500">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-brand-500"></span>Public API</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400"></span>Private JWT</span>
+                </div>
+                <div x-show="hoveredBar" class="text-[11px] font-mono text-slate-600 dark:text-slate-300"
+                     x-text="hoveredBar ? `${hoveredBar.date}: ${hoveredBar.total} (Pub ${hoveredBar.public} / Priv ${hoveredBar.private})` : ''"></div>
+              </div>
+
+              <!-- Responsive Stacked Column Chart -->
+              <div class="h-44 flex items-end gap-1 sm:gap-1.5 pt-2 border-b border-slate-100 dark:border-slate-800">
+                <template x-for="pt in (analytics.series || [])" :key="pt.date">
+                  <div class="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer"
+                       @mouseenter="hoveredBar = pt" @mouseleave="hoveredBar = null">
+                    <div class="w-full max-w-[32px] flex flex-col justify-end rounded-t-md overflow-hidden transition-all"
+                         :style="`height: ${pt.total > 0 ? Math.max(6, Math.round((pt.total / analyticsMaxVal) * 100)) : 2}%`">
+                      <div x-show="pt.private > 0" class="w-full bg-sky-400 group-hover:bg-sky-300 transition"
+                           :style="`height: ${Math.round((pt.private / Math.max(1, pt.total)) * 100)}%`"></div>
+                      <div x-show="pt.public > 0" class="w-full bg-brand-500 group-hover:bg-brand-400 transition"
+                           :style="`height: ${Math.round((pt.public / Math.max(1, pt.total)) * 100)}%`"></div>
+                      <div x-show="pt.total === 0" class="w-full h-full bg-slate-200/70 dark:bg-slate-800"></div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <div class="flex justify-between text-[10px] font-mono text-slate-400">
+                <span x-text="analytics.series?.[0]?.label || ''"></span>
+                <span x-text="analytics.series?.[Math.floor((analytics.series?.length || 1)/2)]?.label || ''"></span>
+                <span x-text="analytics.series?.[(analytics.series?.length || 1) - 1]?.label || ''"></span>
+              </div>
+            </div>
+
+            <!-- Top Schemas Distribution -->
+            <div class="lg:col-span-4 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div>
+                <h3 class="font-bold text-slate-900 dark:text-white">Phân bổ theo Schema</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Top collection có nhiều bản ghi nhất</p>
+
+                <div class="mt-4 space-y-3">
+                  <template x-for="ts in (analytics.top_schemas || [])" :key="ts.name">
+                    <div class="space-y-1 cursor-pointer group" @click="jumpToData(ts.name)">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-mono font-semibold text-slate-700 dark:text-slate-200 group-hover:text-brand-600 truncate" x-text="ts.name"></span>
+                        <span class="font-mono text-slate-500 shrink-0 ml-2" x-text="ts.count"></span>
+                      </div>
+                      <div class="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full bg-gradient-to-r from-brand-600 to-sky-400 transition-all"
+                             :style="`width: ${Math.max(5, Math.round((ts.count / topSchemaMaxVal) * 100))}%`"></div>
+                      </div>
+                    </div>
+                  </template>
+                  <p x-show="!analytics.top_schemas || analytics.top_schemas.length===0" class="text-xs text-slate-400 py-8 text-center">Chưa có dữ liệu ghi nhận.</p>
+                </div>
+              </div>
+              <button @click="navigate('webhooks')" class="w-full rounded-xl border border-slate-200 dark:border-slate-800 hover:border-brand-400 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+                Cài đặt cảnh báo Telegram / Webhook &rarr;
+              </button>
+            </div>
+          </div>
+
+          <!-- Endpoint URL & Quick Actions -->
+          <div class="grid lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white">Điểm kết nối API của bạn</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sử dụng Base URL này cho mọi ứng dụng client và script thu thập</p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 rounded-full">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Shield Active
+                </span>
+              </div>
+
+              <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5">
+                <code class="text-xs sm:text-sm font-mono text-brand-700 dark:text-brand-400 flex-1 truncate" x-text="originBase"></code>
+                <button @click="copyText(originBase, 'Đã sao chép Base URL')" class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-brand-600 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shrink-0">Sao chép</button>
+              </div>
+
+              <div class="grid sm:grid-cols-3 gap-2.5 pt-1">
+                <button type="button" @click="navigate('keys'); openKeyModal()" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-brand-400 text-left transition group">
+                  <p class="text-xs font-bold text-slate-900 dark:text-white group-hover:text-brand-600" x-text="t('ov_quick_key')"></p>
+                  <p class="text-[11px] text-slate-500 mt-0.5" x-text="t('ov_quick_key_sub')"></p>
+                </button>
+                <button type="button" @click="navigate('schemas'); openSchemaModal()" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-brand-400 text-left transition group">
+                  <p class="text-xs font-bold text-slate-900 dark:text-white group-hover:text-brand-600" x-text="t('ov_quick_schema')"></p>
+                  <p class="text-[11px] text-slate-500 mt-0.5" x-text="t('ov_quick_schema_sub')"></p>
+                </button>
+                <button type="button" @click="openProjectModal()" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-brand-400 text-left transition group">
+                  <p class="text-xs font-bold text-slate-900 dark:text-white group-hover:text-brand-600" x-text="t('ov_quick_ws')"></p>
+                  <p class="text-[11px] text-slate-500 mt-0.5" x-text="t('ov_quick_ws_sub')"></p>
+                </button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-bold text-slate-900 dark:text-white" x-text="t('ov_plan_title')"></h3>
+                  <button type="button" @click="openPlansModal()"
+                    class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300 hover:bg-brand-200 transition"
+                    x-text="(summary.quota?.label || user?.plan || 'Free') + ' Plan'"></button>
+                </div>
+                <div class="mt-4 space-y-3 text-xs" x-show="summary.quota">
+                  <template x-for="item in [
+                    { k: 'documents', lbl: 'Documents' },
+                    { k: 'public_req_month', lbl: 'Public Requests / mo' },
+                    { k: 'api_keys', lbl: 'API Keys' },
+                    { k: 'schemas', lbl: 'Schemas' },
+                    { k: 'projects', lbl: 'Projects' }
+                  ]" :key="item.k">
+                    <div class="space-y-1">
+                      <div class="flex justify-between">
+                        <span class="text-slate-500" x-text="item.lbl"></span>
+                        <span class="font-mono font-semibold text-slate-700 dark:text-slate-200"
+                              x-text="(summary.quota?.usage?.[item.k] ?? 0).toLocaleString() + ' / ' + (summary.quota?.limits?.[item.k] ?? 0).toLocaleString()"></span>
+                      </div>
+                      <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full transition-all"
+                             :class="quotaPercent(summary.quota?.usage?.[item.k], summary.quota?.limits?.[item.k]) > 85 ? 'bg-rose-500' : 'bg-brand-500'"
+                             :style="`width: ${quotaPercent(summary.quota?.usage?.[item.k], summary.quota?.limits?.[item.k])}%`"></div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <button type="button" @click="openPlansModal()" class="font-semibold text-brand-600 dark:text-brand-400 hover:underline" x-text="t('ov_view_plans')"></button>
+                <span class="text-slate-400"><span x-text="t('ov_cur_ws')"></span>: <code class="font-mono font-semibold text-slate-700 dark:text-slate-200" x-text="activeProject"></code></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: API KEYS ==================== -->
+        <section x-show="page==='keys'" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="t('keys_title')"></h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400" x-text="t('keys_sub')"></p>
+            </div>
+            <button @click="openKeyModal()" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2.5 shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span x-text="t('keys_create')"></span>
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            <template x-for="k in keys" :key="k.id">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition hover:border-slate-300 dark:hover:border-slate-700">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div class="min-w-0 space-y-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <p class="font-bold text-slate-900 dark:text-white" x-text="k.name"></p>
+                      <code class="text-xs font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-md" x-text="k.key"></code>
+                      <span :class="k.enabled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'"
+                            class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="k.enabled ? 'Đang bật' : 'Tạm tắt'"></span>
+                      <template x-for="sc in (k.scopes || ['collect'])" :key="sc">
+                        <span :class="sc==='read' ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300' : 'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300'"
+                              class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full" x-text="sc"></span>
+                      </template>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-[11px] text-slate-400 mr-1">Domains:</span>
+                      <template x-for="d in k.allowed_domains" :key="d">
+                        <span class="text-[11px] font-mono bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 px-2 py-0.5 rounded-md" x-text="d"></span>
+                      </template>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                      <span>Schemas: <strong class="text-slate-600 dark:text-slate-300" x-text="Array.isArray(k.allowed_schemas) ? k.allowed_schemas.join(', ') : 'Tất cả'"></strong></span>
+                      <span>&bull;</span>
+                      <span>Dùng lần cuối: <strong class="text-slate-600 dark:text-slate-300" x-text="formatDate(k.last_used_at)"></strong></span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center flex-wrap gap-2 shrink-0">
+                    <button @click="openEmbedModal(k)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-950 text-slate-700 dark:text-slate-200 hover:text-brand-700 transition">
+                      &lt;/&gt; Mã nhúng
+                    </button>
+                    <button @click="toggleKeyEnabled(k)" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                      x-text="k.enabled ? 'Tắt' : 'Bật'"></button>
+                    <button @click="openKeyModal(k)" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                      Sửa
+                    </button>
+                    <button @click="rotateKey(k)" title="Xoay key mới" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition">
+                      Rotate
+                    </button>
+                    <button @click="deleteKey(k)" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <div x-show="keys.length===0" class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Chưa có API Key nào</p>
+              <p class="text-xs text-slate-500 mt-1">Tạo API Key đầu tiên để nhúng tracking vào website của bạn.</p>
+              <button @click="openKeyModal()" class="mt-4 rounded-xl bg-brand-600 text-white text-xs font-semibold px-4 py-2">+ Tạo ngay</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: SCHEMAS ==================== -->
+        <section x-show="page==='schemas'" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="t('schemas_title')"></h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400" x-text="t('schemas_sub')"></p>
+            </div>
+            <button @click="openSchemaModal()" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2.5 shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span x-text="t('schemas_create')"></span>
+            </button>
+          </div>
+
+          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <template x-for="s in schemas" :key="s.id">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 min-w-0 flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <code class="font-mono font-bold text-sm text-brand-700 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/50 px-2.5 py-1 rounded-lg" x-text="s.name"></code>
+                      <span x-show="s.enforce_validation" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">Strict</span>
+                      <span x-show="s.ttl_days > 0" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300" x-text="'TTL ' + s.ttl_days + 'd'"></span>
+                      <span x-show="s.form_enabled && s.form_slug" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">Form</span>
+                    </div>
+                    <span class="text-[11px] text-slate-400 shrink-0" x-text="formatDate(s.updated_at)"></span>
+                  </div>
+                  <p class="mt-2.5 text-xs text-slate-600 dark:text-slate-400" x-text="s.description || 'Không có mô tả'"></p>
+                  <div x-show="s.form_enabled && s.form_slug" class="mt-2.5 flex items-center justify-between gap-2 p-2 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-800/60 text-[11px]">
+                    <a :href="base + '/f/' + s.form_slug" target="_blank" class="font-mono font-semibold text-sky-700 dark:text-sky-300 hover:underline truncate" x-text="'/f/' + s.form_slug"></a>
+                    <button @click="copyText(originBase + '/f/' + s.form_slug, 'Đã chép link Hosted Form!')" class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 font-semibold shrink-0">Chép link</button>
+                  </div>
+                  <pre x-show="s.schema" class="mt-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 text-[11px] font-mono text-slate-600 dark:text-slate-300 overflow-x-auto max-h-28" x-text="JSON.stringify(s.schema, null, 2)"></pre>
+                </div>
+
+                <div class="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button @click="jumpToData(s.name)" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">Mở dữ liệu &rarr;</button>
+                  <div class="flex items-center gap-1.5">
+                    <button @click="openSchemaModal(s)" class="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">Sửa</button>
+                    <button @click="deleteSchema(s.name)" class="text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2 py-1 rounded-lg">Xóa</button>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div x-show="schemas.length===0" class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Chưa có định nghĩa Schema nào</p>
+            <p class="text-xs text-slate-500 mt-1">Bạn có thể ghi dữ liệu tự do hoặc định nghĩa Schema mẫu để quản lý gọn gàng hơn.</p>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: DATA EXPLORER ==================== -->
+        <section x-show="page==='data'" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="t('data_title')"></h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400" x-text="t('data_sub')"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-semibold">
+                <button @click="dataViewMode='table'" :class="dataViewMode==='table' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Bảng</button>
+                <button @click="dataViewMode='json'" :class="dataViewMode==='json' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">JSON</button>
+              </div>
+              <button @click="importError=''; importModal=true" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Import JSON</button>
+              <button @click="exportData('json')" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Xuất JSON</button>
+              <button @click="exportData('csv')" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Xuất CSV</button>
+              <button @click="openDocModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition">+ Thêm</button>
+            </div>
+          </div>
+
+          <!-- Discovered Schema Pills -->
+          <div x-show="dataSchemas.length > 0" class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-slate-400">Schemas có dữ liệu:</span>
+            <template x-for="ds in dataSchemas" :key="ds.name">
+              <button @click="dataSchema=ds.name; loadData(true)"
+                :class="dataSchema===ds.name ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-brand-400'"
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition">
+                <span class="font-mono" x-text="ds.name"></span>
+                <span class="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/10" x-text="ds.count"></span>
+              </button>
+            </template>
+          </div>
+
+          <!-- Advanced Filter & Search Bar -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
+            <div class="flex flex-col md:flex-row gap-2.5">
+              <input x-model="dataSchema" @keydown.enter="loadData(true)" placeholder="Tên schema (vd: pageviews)"
+                class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm font-mono md:w-44 focus:ring-2 focus:ring-brand-500 focus:outline-none">
+              <input x-model="dataQuery" @keydown.enter="loadData(true)" placeholder="Tìm từ khóa (?q=)"
+                class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+              <input x-model="dataFilter" @keydown.enter="loadData(true)" placeholder='Lọc JSON (vd: {"status":"paid"})'
+                class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+              <button @click="loadData(true)" class="rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-sm font-semibold px-5 py-2 hover:opacity-90 transition shrink-0">Truy vấn</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <input x-model="dataFrom" @change="loadData(true)" type="date" title="Từ ngày"
+                class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5">
+              <input x-model="dataTo" @change="loadData(true)" type="date" title="Đến ngày"
+                class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5">
+              <input x-model="dataFields" @keydown.enter="loadData(true)" placeholder="Chọn cột: title,price"
+                class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 font-mono">
+              <select x-model="dataOrder" @change="loadData(true)"
+                class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5">
+                <option value="desc">Mới nhất</option>
+                <option value="asc">Cũ nhất</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Bulk Action Bar -->
+          <div x-show="selectedDocIds.length > 0" class="bg-brand-50 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs">
+            <span class="font-semibold text-brand-800 dark:text-brand-300">Đã chọn <strong x-text="selectedDocIds.length"></strong> bản ghi</span>
+            <div class="flex items-center gap-2">
+              <button @click="selectedDocIds=[]" class="text-slate-600 dark:text-slate-300 hover:underline">Bỏ chọn</button>
+              <button @click="bulkDeleteSelected()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold">Xóa đã chọn</button>
+            </div>
+          </div>
+
+          <!-- Data Table (Auto-Column or JSON Mode) -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 text-left text-xs uppercase tracking-wider">
+                  <tr>
+                    <th class="px-3 py-3 w-10">
+                      <input type="checkbox" :checked="dataRows.length > 0 && selectedDocIds.length === dataRows.length" @change="toggleSelectAllDocs()" class="rounded accent-brand-600">
+                    </th>
+                    <th class="px-3 py-3 font-semibold">ID / Nguồn</th>
+                    <template x-if="dataViewMode==='table' && dataColumns.length > 0">
+                      <template x-for="col in dataColumns" :key="col">
+                        <th class="px-3 py-3 font-semibold font-mono" x-text="col"></th>
+                      </template>
+                    </template>
+                    <th x-show="dataViewMode==='json' || dataColumns.length === 0" class="px-3 py-3 font-semibold">Nội dung JSON</th>
+                    <th class="px-3 py-3 font-semibold">Thời gian</th>
+                    <th class="px-3 py-3 font-semibold text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <template x-for="row in dataRows" :key="row.id">
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40" :class="selectedDocIds.includes(row.id) && 'bg-brand-50/40 dark:bg-brand-950/20'">
+                      <td class="px-3 py-3">
+                        <input type="checkbox" :checked="selectedDocIds.includes(row.id)" @change="toggleSelectDoc(row.id)" class="rounded accent-brand-600">
+                      </td>
+                      <td class="px-3 py-3 whitespace-nowrap">
+                        <p class="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer hover:text-brand-600" @click="inspectDoc = row" x-text="row.id.slice(-8)"></p>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500" x-text="row.source || 'api'"></span>
+                      </td>
+                      <template x-if="dataViewMode==='table' && dataColumns.length > 0">
+                        <template x-for="col in dataColumns" :key="col">
+                          <td class="px-3 py-3 text-xs max-w-[200px] truncate cursor-pointer" @click="inspectDoc = row">
+                            <span x-show="typeof row.data?.[col] === 'boolean'"
+                                  :class="row.data?.[col] ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'"
+                                  class="px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold" x-text="row.data?.[col] ? 'true' : 'false'"></span>
+                            <span x-show="typeof row.data?.[col] !== 'boolean'" class="text-slate-700 dark:text-slate-300" x-text="formatCellValue(row.data?.[col])"></span>
+                          </td>
+                        </template>
+                      </template>
+                      <td x-show="dataViewMode==='json' || dataColumns.length === 0" class="px-3 py-3 max-w-md">
+                        <pre class="text-xs font-mono text-slate-700 dark:text-slate-300 truncate max-w-md cursor-pointer hover:text-brand-600"
+                             @click="inspectDoc = row" x-text="JSON.stringify(row.data)"></pre>
+                      </td>
+                      <td class="px-3 py-3 text-xs text-slate-500 whitespace-nowrap" x-text="formatDate(row.created_at)"></td>
+                      <td class="px-3 py-3 text-right whitespace-nowrap space-x-1">
+                        <button @click="inspectDoc = row" class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline px-1.5 py-1">Xem</button>
+                        <button @click="openDocModal(row)" class="text-xs font-medium text-slate-600 dark:text-slate-300 hover:underline px-1.5 py-1">Sửa</button>
+                        <button @click="deleteDoc(row)" class="text-xs font-medium text-rose-600 hover:underline px-1.5 py-1">Xóa</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+
+            <div x-show="!dataLoading && dataRows.length===0" class="text-center py-12 text-sm text-slate-500">
+              Chưa có bản ghi nào cho schema <code class="font-mono font-semibold" x-text="dataSchema"></code>.
+            </div>
+
+            <!-- Pagination Footer -->
+            <div x-show="dataTotal > 0" class="px-4 py-3 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+              <span>Hiển thị <strong x-text="dataSkip + 1"></strong>–<strong x-text="Math.min(dataSkip + dataRows.length, dataTotal)"></strong> / <strong x-text="dataTotal"></strong></span>
+              <div class="flex gap-2">
+                <button @click="dataSkip = Math.max(0, dataSkip - dataLimit); loadData()" :disabled="dataSkip === 0"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40">Trước</button>
+                <button @click="dataSkip += dataLimit; loadData()" :disabled="dataSkip + dataLimit >= dataTotal"
+                  class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40">Sau</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: LIVE EVENT MONITOR ==================== -->
+        <section x-show="page==='live'" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Live Event Monitor</h2>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full"
+                      :class="liveRunning ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'">
+                  <span class="w-2 h-2 rounded-full" :class="liveRunning ? 'bg-emerald-500 animate-ping' : 'bg-slate-400'"></span>
+                  <span x-text="liveRunning ? 'Đang nghe (3s)' : 'Tạm dừng'"></span>
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Quan sát trực tiếp dữ liệu đổ về từ Public API, Hosted Form, Pixel và Private API.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input x-model="liveSchemaFilter" @change="fetchLiveEvents(true)" placeholder="Lọc theo schema..."
+                class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono w-40">
+              <button @click="liveRunning ? stopLiveMonitor() : startLiveMonitor()"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800"
+                x-text="liveRunning ? 'Tạm dừng' : 'Tiếp tục'"></button>
+              <button @click="fireTestEvent()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm">
+                Bắn 1 sự kiện thử
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+            <template x-for="ev in liveEvents" :key="ev.id">
+              <div @click="inspectDoc = ev" class="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300" x-text="ev.schema"></span>
+                    <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" x-text="ev.source"></span>
+                    <span class="text-[11px] font-mono text-slate-400" x-text="'#' + ev.id.slice(-8)"></span>
+                  </div>
+                  <p class="text-xs font-mono text-slate-600 dark:text-slate-300 truncate" x-text="JSON.stringify(ev.data)"></p>
+                </div>
+                <span class="text-[11px] text-slate-400 whitespace-nowrap shrink-0" x-text="formatDate(ev.created_at)"></span>
+              </div>
+            </template>
+            <div x-show="liveEvents.length===0" class="py-14 text-center text-sm text-slate-400">
+              Chưa có sự kiện nào trong workspace <code class="font-mono" x-text="activeProject"></code>. Nhấn <strong>Bắn 1 sự kiện thử</strong> để kiểm tra ngay!
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: WEBHOOKS & TELEGRAM ALERTS ==================== -->
+        <section x-show="page==='webhooks'" class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="t('wh_title')"></h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400" x-text="t('wh_sub')"></p>
+            </div>
+            <button @click="openWebhookModal()" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2.5 shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span x-text="t('wh_create')"></span>
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            <template x-for="w in webhooks" :key="w.id">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div class="min-w-0 space-y-1.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span :class="w.type==='telegram' ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'"
+                            class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="w.type==='telegram' ? 'Telegram' : 'HTTP POST'"></span>
+                      <p class="font-bold text-slate-900 dark:text-white" x-text="w.name"></p>
+                      <span :class="w.enabled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'"
+                            class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="w.enabled ? 'ON' : 'OFF'"></span>
+                    </div>
+                    <p class="text-xs font-mono text-slate-500 truncate" x-text="w.type==='telegram' ? ('Chat ID: ' + w.telegram_chat_id + ' • Bot: ' + w.telegram_bot_masked) : w.url"></p>
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                      <span>Schemas: <strong class="text-slate-600 dark:text-slate-300" x-text="Array.isArray(w.schemas) ? w.schemas.join(', ') : 'Tất cả'"></strong></span>
+                      <span>&bull;</span>
+                      <span>Gần nhất: <strong :class="w.last_success === false ? 'text-rose-500' : 'text-emerald-600'" x-text="w.last_status ? ('HTTP ' + w.last_status) : 'Chưa chạy'"></strong></span>
+                    </div>
+                  </div>
+                  <div class="flex items-center flex-wrap gap-2 shrink-0">
+                    <button @click="testWebhook(w)" :disabled="testingWebhookId === w.id"
+                      class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 hover:bg-brand-100 transition">
+                      <span x-show="testingWebhookId !== w.id">Gửi thử</span>
+                      <span x-show="testingWebhookId === w.id">Đang gửi...</span>
+                    </button>
+                    <button @click="toggleWebhookEnabled(w)" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800" x-text="w.enabled ? 'Tắt' : 'Bật'"></button>
+                    <button @click="openWebhookModal(w)" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">Sửa</button>
+                    <button @click="deleteWebhook(w)" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">Xóa</button>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <div x-show="webhooks.length===0" class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+              <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Chưa có Webhook hoặc Telegram Bot nào</p>
+              <p class="text-xs text-slate-500 mt-1">Cấu hình để tự động nhận tin nhắn Telegram ngay khi có khách gửi form liên hệ hoặc đơn hàng mới.</p>
+            </div>
+          </div>
+
+          <!-- Delivery Logs -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900 dark:text-white">Lịch sử gửi gần đây</h3>
+              <button @click="loadWebhookDeliveries()" class="text-xs font-semibold text-brand-600 hover:underline">Làm mới</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 text-left uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Thời gian</th>
+                    <th class="px-4 py-2.5">Kênh</th>
+                    <th class="px-4 py-2.5">Schema</th>
+                    <th class="px-4 py-2.5">Kết quả</th>
+                    <th class="px-4 py-2.5">Độ trễ</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <template x-for="d in webhookDeliveries" :key="d.id">
+                    <tr>
+                      <td class="px-4 py-2.5 text-slate-400 whitespace-nowrap" x-text="formatDate(d.created_at)"></td>
+                      <td class="px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200" x-text="d.name + ' (' + d.type + ')'"></td>
+                      <td class="px-4 py-2.5 font-mono text-slate-500" x-text="d.schema"></td>
+                      <td class="px-4 py-2.5">
+                        <span :class="d.success ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'"
+                              class="px-2 py-0.5 rounded-md font-semibold" x-text="d.success ? ('OK ' + d.status_code) : ('FAIL ' + (d.error || d.status_code))"></span>
+                      </td>
+                      <td class="px-4 py-2.5 font-mono text-slate-400" x-text="d.duration_ms + ' ms'"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p x-show="webhookDeliveries.length===0" class="text-center text-xs text-slate-400 py-8">Chưa có lịch sử gửi nào.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: API PLAYGROUND ==================== -->
+        <section x-show="page==='playground'" class="space-y-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">API Playground</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Thử nghiệm trực tiếp các endpoint với JWT token hiện tại của bạn.</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <div class="flex flex-wrap gap-2">
+              <button @click="pgMethod='GET'; pgPath='/me'; pgBody=''" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-mono">GET /me</button>
+              <button @click="pgMethod='GET'; pgPath='/api-keys'; pgBody=''" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-mono">GET /api-keys</button>
+              <button @click="pgMethod='GET'; pgPath='/schemas'; pgBody=''" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-mono">GET /schemas</button>
+              <button @click="pgMethod='POST'; pgPath='/data/demo'; pgBody='{\n  &quot;message&quot;: &quot;Hello from Playground&quot;,\n  &quot;rating&quot;: 5\n}'" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-mono">POST /data/demo</button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <select x-model="pgMethod" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm font-mono font-bold">
+                <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+              </select>
+              <input x-model="pgPath" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="/data/pageviews">
+              <button @click="runPlayground()" :disabled="pgLoading" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm px-6 py-2.5 disabled:opacity-60">
+                <span x-show="!pgLoading">Gửi Request</span>
+                <span x-show="pgLoading">Đang gửi...</span>
+              </button>
+            </div>
+
+            <div x-show="['POST','PUT','PATCH'].includes(pgMethod)">
+              <label class="block text-xs font-semibold text-slate-500 mb-1">Request JSON Body</label>
+              <textarea x-model="pgBody" rows="5" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
+            </div>
+
+            <div x-show="pgStatus" class="space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold">Response: <code class="font-mono text-brand-600 dark:text-brand-400" x-text="pgStatus"></code></span>
+                <span class="font-mono text-slate-400" x-text="pgTime"></span>
+              </div>
+              <pre class="rounded-xl bg-slate-950 text-emerald-300 p-4 text-xs font-mono overflow-x-auto max-h-96" x-text="pgResponse"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: ADMIN USERS ==================== -->
+        <section x-show="page==='users' && user?.role==='admin'" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Quản trị Người dùng (<span x-text="usersTotal"></span>)</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Phân quyền, khóa tức thì (thu hồi JWT) hoặc xóa tài khoản spam.</p>
+            </div>
+            <div class="flex gap-2">
+              <input x-model="userSearch" @keydown.enter="loadUsers()" placeholder="Tìm username hoặc email..."
+                class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+              <button @click="loadUsers()" class="rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-sm font-semibold px-4 py-2">Tìm</button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 text-left text-xs uppercase tracking-wider">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Tài khoản</th>
+                    <th class="px-4 py-3 font-semibold">Vai trò / Gói</th>
+                    <th class="px-4 py-3 font-semibold">Trạng thái</th>
+                    <th class="px-4 py-3 font-semibold">IP / Ngày tạo</th>
+                    <th class="px-4 py-3 font-semibold text-right">Xóa</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <template x-for="u in users" :key="u.id">
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td class="px-4 py-3">
+                        <p class="font-semibold text-slate-900 dark:text-white" x-text="u.username"></p>
+                        <p class="text-xs text-slate-400" x-text="u.email || 'Không có email'"></p>
+                      </td>
+                      <td class="px-4 py-3">
+                        <div class="flex items-center gap-1.5">
+                          <select :value="u.role" :disabled="u.id===user?.id" @change="updateUserRole(u.id, $event.target.value)"
+                            class="text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 disabled:opacity-50">
+                            <option value="user">user</option>
+                            <option value="admin">admin</option>
+                          </select>
+                          <select :value="u.plan || 'free'" :disabled="u.role==='admin'" @change="updateUserPlan(u.id, $event.target.value)"
+                            class="text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 uppercase font-semibold disabled:opacity-50">
+                            <option value="free">Free</option>
+                            <option value="pro">Pro</option>
+                            <option value="business">Business</option>
+                          </select>
+                        </div>
+                      </td>
+                      <td class="px-4 py-3">
+                        <button @click="toggleUserStatus(u)" :disabled="u.id===user?.id"
+                          :class="u.status==='active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'"
+                          class="text-[11px] font-bold px-2.5 py-1 rounded-full disabled:opacity-50" x-text="u.status"></button>
+                      </td>
+                      <td class="px-4 py-3 text-xs text-slate-500">
+                        <p class="font-mono text-[11px]" x-text="u.registered_ip || '—'"></p>
+                        <p class="text-[11px] text-slate-400" x-text="formatDate(u.created_at)"></p>
+                      </td>
+                      <td class="px-4 py-3 text-right">
+                        <button x-show="u.id !== user?.id" @click="deleteUser(u)" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded-lg">Xóa</button>
+                        <span x-show="u.id === user?.id" class="text-[11px] text-slate-400">Bạn</span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: ADMIN INVITE CODES (PROFESSIONAL) ==================== -->
+        <section x-show="page==='invites' && user?.role==='admin'" class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="t('inv_page_title')"></h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400" x-text="t('inv_page_sub')"></p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" @click="navigate('mail')" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold hover:border-brand-400" x-text="t('menu_mail')"></button>
+              <button type="button" @click="loadInvites()" class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-xs font-semibold" x-text="t('refresh')"></button>
+            </div>
+          </div>
+
+          <!-- Create Invite Card -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <h3 class="font-bold text-sm text-slate-900 dark:text-white" x-text="t('inv_create_title')"></h3>
+            <form @submit.prevent="createInvite()" class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+              <div class="sm:col-span-3">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" x-text="t('inv_code_lbl')"></label>
+                <input x-model="inviteForm.code" placeholder="INV-PRO2026 (auto)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono uppercase">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" x-text="t('inv_plan_lbl')"></label>
+                <select x-model="inviteForm.plan_grant" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 font-semibold">
+                  <option value="free">Free</option>
+                  <option value="pro">Pro</option>
+                  <option value="business">Business</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" x-text="t('inv_uses_lbl')"></label>
+                <input x-model.number="inviteForm.max_uses" type="number" min="1" max="1000" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" x-text="t('inv_exp_lbl')"></label>
+                <input x-model.number="inviteForm.expires_days" type="number" min="0" max="365" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" x-text="t('inv_send_email_lbl')"></label>
+                <input x-model="inviteForm.send_to_email" type="email" placeholder="guest@company.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              </div>
+              <div class="sm:col-span-9">
+                <input x-model="inviteForm.note" :placeholder="t('inv_note_ph')" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              </div>
+              <div class="sm:col-span-3">
+                <button type="submit" class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 shadow-sm transition" x-text="t('sec_create_invite')"></button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Invites Table -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 text-left uppercase">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Code / Ghi chú</th>
+                    <th class="px-4 py-3 font-semibold">Gói tặng</th>
+                    <th class="px-4 py-3 font-semibold">Sử dụng / Trạng thái</th>
+                    <th class="px-4 py-3 font-semibold">Email mời</th>
+                    <th class="px-4 py-3 font-semibold text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <template x-for="inv in invites" :key="inv.id">
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td class="px-4 py-3">
+                        <code class="font-mono font-bold text-sm text-brand-700 dark:text-brand-300" x-text="inv.code"></code>
+                        <p class="text-[11px] text-slate-400 mt-0.5" x-text="inv.note || (inv.expires_at ? 'Hết hạn: ' + formatDate(inv.expires_at) : 'Không hết hạn')"></p>
+                      </td>
+                      <td class="px-4 py-3">
+                        <span class="uppercase font-bold px-2.5 py-1 rounded-full text-[10px] bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300" x-text="inv.plan_grant"></span>
+                      </td>
+                      <td class="px-4 py-3 space-y-1">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono font-semibold" x-text="`${inv.used_count}/${inv.max_uses}`"></span>
+                          <span :class="{
+                              'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300': inv.status==='active',
+                              'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300': inv.status==='exhausted',
+                              'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300': inv.status==='expired' || inv.status==='disabled'
+                            }" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="inv.status"></span>
+                        </div>
+                        <div class="w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                          <div class="h-full bg-brand-500" :style="`width: ${quotaPercent(inv.used_count, inv.max_uses)}%`"></div>
+                        </div>
+                      </td>
+                      <td class="px-4 py-3 text-slate-500">
+                        <p class="font-semibold" x-text="(inv.sent_count || 0) + ' lần'"></p>
+                        <p class="text-[11px] text-slate-400 truncate max-w-[140px]" x-text="inv.last_sent_to || '—'"></p>
+                      </td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                        <button type="button" @click="copyText(originBase + '/dashboard/?invite=' + inv.code + '#register', 'Đã sao chép link đăng ký kèm mã mời!')"
+                          class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">Chép link</button>
+                        <button type="button" @click="openSendInviteModal(inv)"
+                          class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold hover:bg-brand-100">Gửi Email</button>
+                        <button type="button" @click="deleteInvite(inv.id)"
+                          class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold">Xóa</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p x-show="invites.length===0" class="text-center text-xs text-slate-400 py-10">Chưa có mã mời nào.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: ADMIN PLANS & SUBSCRIPTION REQUESTS ==================== -->
+        <section x-show="page==='plans' && user?.role==='admin'" class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="t('plans_admin_title')"></h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400" x-text="t('plans_admin_sub')"></p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-semibold">
+              <button type="button" @click="plansAdminTab='requests'; loadAdminPlanRequests()"
+                :class="plansAdminTab==='requests' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                class="px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5">
+                <span x-text="t('plans_tab_requests')"></span>
+                <span x-show="pendingPlanReqCount > 0" class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px]" x-text="pendingPlanReqCount"></span>
+              </button>
+              <button type="button" @click="plansAdminTab='config'"
+                :class="plansAdminTab==='config' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                class="px-3.5 py-1.5 rounded-lg" x-text="t('plans_tab_config')"></button>
+            </div>
+          </div>
+
+          <!-- Sub-tab 1: Subscription & Upgrade Requests -->
+          <div x-show="plansAdminTab==='requests'" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex gap-1.5 text-xs">
+                <template x-for="st in ['', 'pending', 'approved', 'rejected']" :key="st">
+                  <button type="button" @click="planReqFilter=st; loadAdminPlanRequests()"
+                    :class="planReqFilter===st ? 'bg-brand-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'"
+                    class="px-3 py-1.5 rounded-xl font-semibold capitalize transition" x-text="st || t('all')"></button>
+                </template>
+              </div>
+              <button type="button" @click="loadAdminPlanRequests()" class="text-xs font-semibold text-brand-600 hover:underline" x-text="t('refresh')"></button>
+            </div>
+
+            <div class="space-y-3">
+              <template x-for="r in adminPlanRequests" :key="r.id">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-bold text-sm text-slate-900 dark:text-white" x-text="r.username"></span>
+                        <span class="text-xs font-mono text-slate-400" x-text="r.current_plan + ' → '"></span>
+                        <span class="text-xs font-bold uppercase px-2.5 py-0.5 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300" x-text="r.requested_plan"></span>
+                        <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" x-text="r.billing_cycle"></span>
+                        <span :class="{
+                          'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300': r.status==='pending',
+                          'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300': r.status==='approved',
+                          'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300': r.status==='rejected'
+                        }" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="r.status"></span>
+                      </div>
+                      <p class="text-xs text-slate-500">
+                        Email: <strong class="text-slate-700 dark:text-slate-200" x-text="r.contact_email || '—'"></strong>
+                        <span x-show="r.contact_phone"> &bull; SĐT/Tele: <strong x-text="r.contact_phone"></strong></span>
+                        <span> &bull; <span x-text="formatDate(r.created_at)"></span></span>
+                      </p>
+                      <p x-show="r.note" class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 px-3 py-1.5 rounded-lg" x-text="'Ghi chú khách: ' + r.note"></p>
+                    </div>
+
+                    <div x-show="r.status==='pending'" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                      <input x-model="adminPlanNote[r.id]" placeholder="Ghi chú kích hoạt (tuỳ chọn)"
+                        class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs">
+                      <button type="button" @click="processPlanRequest(r, 'approved')"
+                        class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">Duyệt &amp; Kích hoạt</button>
+                      <button type="button" @click="processPlanRequest(r, 'rejected')"
+                        class="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">Từ chối</button>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div x-show="adminPlanRequests.length===0" class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-xs text-slate-400">
+                Chưa có yêu cầu đăng ký/nâng cấp gói nào.
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Plans & Quotas Config -->
+          <div x-show="plansAdminTab==='config'" class="space-y-4">
+            <div class="flex justify-end">
+              <button type="button" @click="savePlansConfig()" :disabled="plansLoading"
+                class="inline-flex items-center justify-center rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-semibold px-5 py-2.5 shadow-sm transition">
+                <span x-show="!plansLoading" x-text="t('plans_save_all')"></span>
+                <span x-show="plansLoading" x-text="t('loading')"></span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <template x-for="pid in ['free', 'pro', 'business']" :key="pid">
+              <div x-show="plansForm[pid]" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-mono font-bold uppercase px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300" x-text="pid"></span>
+                  <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                    <input type="checkbox" x-model="plansForm[pid].highlighted" class="rounded accent-brand-600">
+                    <span x-text="t('plans_highlight')"></span>
+                  </label>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Label</label>
+                  <input x-model="plansForm[pid].label" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-semibold">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Giá VND / tháng</label>
+                    <input type="number" min="0" x-model.number="plansForm[pid].price_vnd" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Price USD / mo</label>
+                    <input type="number" min="0" x-model.number="plansForm[pid].price_usd" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono">
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Mô tả (Tiếng Việt)</label>
+                  <input x-model="plansForm[pid].description_vi" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-500 mb-1">Description (English)</label>
+                  <input x-model="plansForm[pid].description_en" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Documents</label>
+                    <input type="number" min="1" x-model.number="plansForm[pid].documents" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Public Req / mo</label>
+                    <input type="number" min="1" x-model.number="plansForm[pid].public_req_month" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">API Keys</label>
+                    <input type="number" min="1" x-model.number="plansForm[pid].api_keys" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Schemas</label>
+                    <input type="number" min="1" x-model.number="plansForm[pid].schemas" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Webhooks</label>
+                    <input type="number" min="1" x-model.number="plansForm[pid].webhooks" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Projects</label>
+                    <input type="number" min="1" x-model.number="plansForm[pid].projects" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: ADMIN EMAIL SMTP, ANTI-SPAM DNS & TEMPLATES ==================== -->
+        <section x-show="page==='mail' && user?.role==='admin'" class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="t('mail_page_title')"></h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400" x-text="t('mail_page_sub')"></p>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-semibold">
+              <button type="button" @click="mailTab='smtp'" :class="mailTab==='smtp' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-3 py-1.5 rounded-lg">SMTP &amp; DNS</button>
+              <button type="button" @click="mailTab='templates'; loadMailTemplates()" :class="mailTab==='templates' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-3 py-1.5 rounded-lg">Templates</button>
+              <button type="button" @click="mailTab='logs'; loadMailLogs()" :class="mailTab==='logs' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-3 py-1.5 rounded-lg">Logs</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab 1: SMTP + Anti-Spam DNS Deliverability -->
+          <div x-show="mailTab==='smtp'" class="grid lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 dark:text-white">Cấu hình máy chủ SMTP</h3>
+                <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                  <input type="checkbox" x-model="mailConfig.enabled" class="h-4 w-4 accent-emerald-600 rounded">
+                  <span :class="mailConfig.enabled ? 'text-emerald-600' : 'text-slate-400'" x-text="mailConfig.enabled ? 'Đang bật SMTP' : 'Đang tắt SMTP'"></span>
+                </label>
+              </div>
+
+              <div class="grid sm:grid-cols-12 gap-3 text-xs">
+                <div class="sm:col-span-6">
+                  <label class="block font-semibold text-slate-500 mb-1">SMTP Host</label>
+                  <input x-model="mailConfig.host" placeholder="smtp.gmail.com / smtp.resend.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono">
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block font-semibold text-slate-500 mb-1">Port</label>
+                  <input type="number" x-model.number="mailConfig.port" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono">
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block font-semibold text-slate-500 mb-1">Mã hóa</label>
+                  <select x-model="mailConfig.encryption" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 font-semibold">
+                    <option value="tls">STARTTLS (587)</option>
+                    <option value="ssl">SSL/TLS (465)</option>
+                    <option value="none">None (25)</option>
+                  </select>
+                </div>
+
+                <div class="sm:col-span-6">
+                  <label class="block font-semibold text-slate-500 mb-1">SMTP Username</label>
+                  <input x-model="mailConfig.username" autocomplete="off" placeholder="noreply@yourdomain.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono">
+                </div>
+                <div class="sm:col-span-6">
+                  <label class="block font-semibold text-slate-500 mb-1">
+                    SMTP Password <span x-show="mailConfig.has_password" class="text-emerald-600">(đã mã hóa AES-256)</span>
+                  </label>
+                  <input x-model="mailConfig.password" type="password" autocomplete="new-password" placeholder="Để trống nếu giữ nguyên" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                </div>
+
+                <div class="sm:col-span-6">
+                  <label class="block font-semibold text-slate-500 mb-1">From Email (trùng domain SPF/DKIM)</label>
+                  <input x-model="mailConfig.from_email" type="email" placeholder="noreply@yourdomain.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono">
+                </div>
+                <div class="sm:col-span-6">
+                  <label class="block font-semibold text-slate-500 mb-1">From Name / Brand Name</label>
+                  <input x-model="mailConfig.from_name" placeholder="Dynamic API Platform" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                </div>
+
+                <div class="sm:col-span-6">
+                  <label class="block font-semibold text-slate-500 mb-1">Reply-To Email (tăng uy tín inbox)</label>
+                  <input x-model="mailConfig.reply_to" type="email" placeholder="support@yourdomain.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono">
+                </div>
+                <div class="sm:col-span-6">
+                  <label class="block font-semibold text-slate-500 mb-1">List-Unsubscribe (Email hoặc URL)</label>
+                  <input x-model="mailConfig.unsubscribe_url" placeholder="unsubscribe@yourdomain.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono">
+                </div>
+              </div>
+
+              <!-- Optional DKIM Signing -->
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-3.5 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-slate-700 dark:text-slate-200">Ký số DKIM RSA-SHA256 (Tuỳ chọn — Chống Spam mạnh)</span>
+                  <button x-show="mailConfig.has_dkim_key" type="button" @click="clearDkimKey()" class="text-rose-600 hover:underline font-semibold">Xóa khóa</button>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-2">
+                  <input x-model="mailConfig.dkim_domain" placeholder="DKIM Domain (mặc định theo From)" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono">
+                  <input x-model="mailConfig.dkim_selector" placeholder="Selector (vd: default)" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono">
+                </div>
+                <textarea x-model="mailConfig.dkim_private_key" rows="2" placeholder="-----BEGIN PRIVATE KEY----- (để trống nếu SMTP provider đã tự ký DKIM)" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 font-mono text-[11px]"></textarea>
+              </div>
+
+              <label class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
+                <span>Tự động gửi email chào mừng (Welcome) khi user mới đăng ký có email</span>
+                <input type="checkbox" x-model="mailConfig.send_welcome" class="h-4 w-4 accent-brand-600 rounded">
+              </label>
+
+              <button type="button" @click="saveMailConfig()" :disabled="mailLoading"
+                class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-semibold py-2.5 text-sm shadow-sm transition">
+                Lưu cấu hình SMTP
+              </button>
+            </div>
+
+            <!-- Right Column: Anti-Spam DNS Audit & Send Test Email -->
+            <div class="lg:col-span-5 min-w-0 space-y-5">
+              <!-- Send Test Email -->
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white">Gửi Email kiểm thử (Test SMTP)</h3>
+                <div class="space-y-2.5 text-xs">
+                  <input x-model="mailTestForm.to" type="email" placeholder="Nhập email nhận thử..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+                  <div class="grid grid-cols-2 gap-2">
+                    <select x-model="mailTestForm.template" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2">
+                      <option value="welcome">Welcome</option>
+                      <option value="invite">Invite Code</option>
+                      <option value="plan_request_received">Plan Received</option>
+                      <option value="plan_approved">Plan Approved</option>
+                    </select>
+                    <select x-model="mailTestForm.lang" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2">
+                      <option value="vi">Tiếng Việt</option>
+                      <option value="en">English</option>
+                    </select>
+                  </div>
+                  <button type="button" @click="sendTestEmail()" :disabled="mailLoading"
+                    class="w-full rounded-xl bg-slate-900 dark:bg-brand-600 hover:opacity-90 text-white font-semibold py-2.5">
+                    Gửi email kiểm thử ngay
+                  </button>
+                </div>
+              </div>
+
+              <!-- DNS Deliverability Checker -->
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-bold text-sm text-slate-900 dark:text-white">Kiểm tra DNS chống Spam</h3>
+                    <p class="text-[11px] text-slate-500">SPF, DMARC, DKIM, MX &amp; TLS giúp email vào Hộp thư chính.</p>
+                  </div>
+                  <button type="button" @click="runDnsCheck()" :disabled="mailDnsLoading"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0">
+                    <span x-show="!mailDnsLoading">Quét DNS</span>
+                    <span x-show="mailDnsLoading">Đang quét...</span>
+                  </button>
+                </div>
+
+                <div x-show="mailDns" class="space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60">
+                    <span class="font-semibold">Điểm uy tín tên miền <code class="font-mono" x-text="mailDns?.domain"></code></span>
+                    <span class="font-mono font-extrabold text-sm" :class="(mailDns?.score||0) >= 80 ? 'text-emerald-600' : ((mailDns?.score||0) >= 50 ? 'text-amber-600' : 'text-rose-600')" x-text="(mailDns?.score||0) + '/100'"></span>
+                  </div>
+                  <template x-for="ck in (mailDns?.checks || [])" :key="ck.id">
+                    <div class="p-2.5 rounded-xl border" :class="ck.ok ? 'border-emerald-200 dark:border-emerald-900 bg-emerald-50/40 dark:bg-emerald-950/20' : 'border-amber-200 dark:border-amber-900 bg-amber-50/40 dark:bg-amber-950/20'">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-semibold text-slate-800 dark:text-slate-100" x-text="ck.label"></span>
+                        <span :class="ck.ok ? 'text-emerald-600' : 'text-amber-600'" class="font-bold" x-text="ck.ok ? 'PASS ✓' : 'MISSING'"></span>
+                      </div>
+                      <p x-show="ck.ok && ck.value" class="mt-1 font-mono text-[10px] text-slate-500 break-all" x-text="ck.value"></p>
+                      <div x-show="!ck.ok" class="mt-1 flex items-center justify-between gap-2">
+                        <code class="text-[10px] font-mono text-amber-800 dark:text-amber-300 break-all" x-text="ck.recommended"></code>
+                        <button type="button" @click="copyText(ck.recommended, 'Đã chép bản ghi DNS mẫu!')" class="text-[10px] font-bold text-brand-600 shrink-0">Chép</button>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Email Templates Editor + Live Preview -->
+          <div x-show="mailTab==='templates'" class="grid lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5 text-xs">
+                  <template x-for="k in ['invite', 'plan_request_received', 'plan_approved', 'welcome']" :key="k">
+                    <button type="button" @click="activeTemplateKey=k"
+                      :class="activeTemplateKey===k ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'"
+                      class="px-3 py-1.5 rounded-xl font-semibold transition" x-text="k"></button>
+                  </template>
+                </div>
+                <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-bold">
+                  <button type="button" @click="templateEditorLang='vi'" :class="templateEditorLang==='vi' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-2.5 py-1 rounded-md">VI</button>
+                  <button type="button" @click="templateEditorLang='en'" :class="templateEditorLang==='en' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="px-2.5 py-1 rounded-md">EN</button>
+                </div>
+              </div>
+
+              <div x-show="mailTemplates[activeTemplateKey]" class="space-y-3 text-xs">
+                <div>
+                  <label class="block font-semibold text-slate-500 mb-1">Tiêu đề Email (<span x-text="templateEditorLang.toUpperCase()"></span>)</label>
+                  <input x-show="templateEditorLang==='vi'" x-model="mailTemplates[activeTemplateKey].subject_vi" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+                  <input x-show="templateEditorLang==='en'" x-model="mailTemplates[activeTemplateKey].subject_en" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+                </div>
+
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                    <span class="font-semibold text-slate-500">Biến chèn nhanh:</span>
+                    <template x-for="v in (mailTemplates[activeTemplateKey]?.variables || [])" :key="v">
+                      <button type="button" @click="insertTemplateVar(v)" class="px-2 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-mono text-[11px] hover:bg-brand-100" x-text="'{{' + v + '}}'"></button>
+                    </template>
+                  </div>
+                  <textarea x-show="templateEditorLang==='vi'" x-model="mailTemplates[activeTemplateKey].body_vi" rows="10" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 font-mono text-xs"></textarea>
+                  <textarea x-show="templateEditorLang==='en'" x-model="mailTemplates[activeTemplateKey].body_en" rows="10" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 font-mono text-xs"></textarea>
+                </div>
+
+                <div class="flex justify-between gap-2 pt-1">
+                  <button type="button" @click="resetActiveTemplate()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">Khôi phục mặc định</button>
+                  <button type="button" @click="saveActiveTemplate()" :disabled="mailLoading" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Lưu Template</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Preview -->
+            <div class="lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white">Xem trước Email (Live Preview)</h3>
+                <span class="text-[11px] font-mono text-emerald-600">Multipart HTML + Text</span>
+              </div>
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50">
+                <div class="bg-brand-600 text-white px-4 py-3 text-sm font-bold" x-text="mailConfig.brand_name || 'Dynamic API Platform'"></div>
+                <div class="p-4 bg-white text-slate-700 text-xs leading-relaxed space-y-2" x-html="renderTemplatePreview()"></div>
+                <div class="px-4 py-2.5 bg-slate-100 text-[10px] text-slate-500 border-t border-slate-200">
+                  Email giao dịch tự động &bull; Đính kèm bản Plain-Text chống spam
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: Outbound Email Delivery Logs -->
+          <div x-show="mailTab==='logs'" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900 dark:text-white">Nhật ký gửi Email SMTP (lưu 30 ngày)</h3>
+              <button type="button" @click="loadMailLogs()" class="text-xs font-semibold text-brand-600 hover:underline">Làm mới</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 text-left uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Thời gian</th>
+                    <th class="px-4 py-2.5">Người nhận</th>
+                    <th class="px-4 py-2.5">Template / Tiêu đề</th>
+                    <th class="px-4 py-2.5">Kết quả</th>
+                    <th class="px-4 py-2.5">Độ trễ</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <template x-for="ml in mailLogs" :key="ml.id">
+                    <tr>
+                      <td class="px-4 py-2.5 text-slate-400 whitespace-nowrap" x-text="formatDate(ml.created_at)"></td>
+                      <td class="px-4 py-2.5 font-mono font-semibold text-slate-700 dark:text-slate-200" x-text="ml.to"></td>
+                      <td class="px-4 py-2.5">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px]" x-text="ml.template"></span>
+                        <span class="ml-1.5 text-slate-600 dark:text-slate-300" x-text="ml.subject"></span>
+                      </td>
+                      <td class="px-4 py-2.5">
+                        <span :class="ml.success ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'"
+                              class="px-2 py-0.5 rounded-md font-semibold" x-text="ml.success ? 'SENT ✓' : ('FAIL: ' + (ml.error || ''))"></span>
+                      </td>
+                      <td class="px-4 py-2.5 font-mono text-slate-400 whitespace-nowrap" x-text="ml.duration_ms + ' ms'"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p x-show="mailLogs.length===0" class="text-center text-xs text-slate-400 py-8">Chưa có email nào được gửi.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: ADMIN SECURITY & ANTI-DDOS CENTER ==================== -->
+        <section x-show="page==='security' && user?.role==='admin'" class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900 dark:text-white">Trung tâm Bảo mật &amp; Chống DDoS</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Giám sát lưu lượng độc hại, chặn IP tự động và điều khiển lớp phòng thủ đăng ký.</p>
+            </div>
+            <button @click="loadSecurity()" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">
+              Làm mới dữ liệu
+            </button>
+          </div>
+
+          <!-- 24h Security KPI -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <p class="text-xs font-semibold text-slate-500">Sự kiện chặn (24h)</p>
+              <p class="mt-1.5 text-2xl font-extrabold text-slate-900 dark:text-white" x-text="security.summary_24h?.total ?? 0"></p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <p class="text-xs font-semibold text-slate-500">Chặn Rate Limit</p>
+              <p class="mt-1.5 text-2xl font-extrabold text-amber-600" x-text="security.summary_24h?.rate_limit ?? 0"></p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <p class="text-xs font-semibold text-slate-500">Chặn Spam Register</p>
+              <p class="mt-1.5 text-2xl font-extrabold text-orange-600" x-text="(security.summary_24h?.spam_register ?? 0) + (security.summary_24h?.honeypot ?? 0)"></p>
+            </div>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <p class="text-xs font-semibold text-slate-500">IP đang bị khóa</p>
+              <p class="mt-1.5 text-2xl font-extrabold text-rose-600" x-text="security.bans?.length ?? 0"></p>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-12 gap-5">
+            <!-- Security Controls -->
+            <div class="lg:col-span-6 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+              <h3 class="font-bold text-slate-900 dark:text-white">Chính sách Phòng thủ</h3>
+
+              <!-- Under Attack Mode -->
+              <label class="flex items-start justify-between gap-4 p-3.5 rounded-xl border cursor-pointer transition"
+                :class="secSettingsForm.under_attack_mode ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800' : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800'">
+                <div>
+                  <p class="text-sm font-bold text-rose-700 dark:text-rose-400">Under Attack Mode (Khẩn cấp)</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Giảm 50% mọi ngưỡng Rate Limit và tăng độ khó Proof-of-Work lên 16-bit.</p>
+                </div>
+                <input type="checkbox" x-model="secSettingsForm.under_attack_mode" class="mt-1 h-4 w-4 accent-rose-600 rounded">
+              </label>
+
+              <div class="space-y-3 text-sm">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-500 mb-1">Chế độ đăng ký tài khoản</label>
+                  <select x-model="secSettingsForm.registration_mode" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-semibold">
+                    <option value="open">Mở công khai (CAPTCHA + PoW)</option>
+                    <option value="invite_only">Chỉ cho phép khi có Mã mời (Invite-Only)</option>
+                    <option value="closed">Đóng đăng ký hoàn toàn</option>
+                  </select>
+                </div>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-slate-700 dark:text-slate-300">Bắt buộc nhập Email khi đăng ký</span>
+                  <input type="checkbox" x-model="secSettingsForm.require_email_on_register" class="h-4 w-4 accent-brand-600 rounded">
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-slate-700 dark:text-slate-300">Bật SVG CAPTCHA khi đăng ký</span>
+                  <input type="checkbox" x-model="secSettingsForm.captcha_enabled" class="h-4 w-4 accent-brand-600 rounded">
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-slate-700 dark:text-slate-300">Tự động Ban IP khi vi phạm nhiều lần</span>
+                  <input type="checkbox" x-model="secSettingsForm.auto_ban_enabled" class="h-4 w-4 accent-brand-600 rounded">
+                </label>
+
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Độ khó Proof-of-Work (bits)</label>
+                    <select x-model.number="secSettingsForm.pow_difficulty" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                      <option value="0">Tắt (0 bit)</option>
+                      <option value="12">Nhẹ (12 bit ~ 15ms)</option>
+                      <option value="14">Chuẩn (14 bit ~ 80ms)</option>
+                      <option value="16">Cao (16 bit ~ 350ms)</option>
+                      <option value="18">Rất cao (18 bit ~ 1.5s)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Thời gian Auto-Ban (phút)</label>
+                    <input type="number" min="5" max="1440" x-model.number="secSettingsForm.auto_ban_minutes"
+                      class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+                  </div>
+                </div>
+              </div>
+
+              <button @click="saveSecuritySettings()" :disabled="secLoading"
+                class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 text-sm shadow-sm transition">
+                Lưu cấu hình bảo mật
+              </button>
+            </div>
+
+            <!-- Active IP Bans -->
+            <div class="lg:col-span-6 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col gap-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 dark:text-white">Danh sách IP bị chặn</h3>
+                <span class="text-[11px] font-mono text-slate-400">IP của bạn: <strong x-text="security.your_ip"></strong></span>
+              </div>
+
+              <form @submit.prevent="banIpSubmit()" class="grid grid-cols-12 gap-2">
+                <input x-model="banForm.ip" required placeholder="Nhập IP cần chặn (vd: 1.2.3.4)"
+                  class="col-span-6 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono">
+                <input x-model.number="banForm.minutes" type="number" min="0" max="43200" placeholder="Phút (0=vĩnh viễn)"
+                  class="col-span-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs" title="Số phút chặn (0 = vĩnh viễn)">
+                <button type="submit" class="col-span-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Chặn IP</button>
+              </form>
+
+              <div class="flex-1 overflow-y-auto max-h-64 space-y-2">
+                <template x-for="b in (security.bans || [])" :key="b.ip">
+                  <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs">
+                    <div class="min-w-0">
+                      <p class="font-mono font-bold text-slate-900 dark:text-white" x-text="b.ip"></p>
+                      <p class="text-[11px] text-slate-500 truncate" x-text="b.reason + ' • ' + (b.permanent ? 'Vĩnh viễn' : Math.ceil((b.remaining_seconds||0)/60) + ' phút nữa')"></p>
+                    </div>
+                    <button @click="unbanIp(b.ip)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 font-semibold hover:bg-emerald-50 shrink-0">Gỡ chặn</button>
+                  </div>
+                </template>
+                <p x-show="!security.bans || security.bans.length===0" class="text-xs text-slate-400 text-center py-8">Hiện không có IP nào bị chặn.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Invite Codes Manager (Admin SaaS) -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white">Mã mời đăng ký (Invite Codes)</h3>
+                <p class="text-xs text-slate-500">Tạo mã mời cho chế độ Invite-Only hoặc tặng sẵn gói Pro/Business khi khách đăng ký.</p>
+              </div>
+              <button @click="loadInvites()" class="text-xs font-semibold text-brand-600 hover:underline">Làm mới</button>
+            </div>
+
+            <form @submit.prevent="createInvite()" class="grid grid-cols-2 sm:grid-cols-12 gap-2 text-xs">
+              <input x-model="inviteForm.code" placeholder="Mã tuỳ chỉnh (trống=tự sinh)" class="sm:col-span-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono uppercase">
+              <select x-model="inviteForm.plan_grant" class="sm:col-span-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 font-semibold">
+                <option value="free">Gói Free</option>
+                <option value="pro">Tặng Pro</option>
+                <option value="business">Tặng Business</option>
+              </select>
+              <input x-model.number="inviteForm.max_uses" type="number" min="1" max="1000" title="Số lượt dùng tối đa" placeholder="Lượt" class="sm:col-span-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              <input x-model.number="inviteForm.expires_days" type="number" min="0" max="365" title="Hết hạn sau X ngày (0=không)" placeholder="Ngày" class="sm:col-span-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              <button type="submit" class="col-span-2 sm:col-span-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2">+ Tạo mã mời</button>
+            </form>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <template x-for="inv in invites" :key="inv.id">
+                <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <code class="font-mono font-bold text-brand-700 dark:text-brand-300" x-text="inv.code"></code>
+                      <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300" x-text="inv.plan_grant"></span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5" x-text="`Đã dùng ${inv.used_count}/${inv.max_uses}` + (inv.expires_at ? ' • Hết hạn ' + formatDate(inv.expires_at) : '')"></p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button @click="copyText(inv.code, 'Đã sao chép mã mời!')" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold">Chép</button>
+                    <button @click="deleteInvite(inv.id)" class="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-semibold">Xóa</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <p x-show="invites.length===0" class="text-xs text-slate-400 text-center py-3">Chưa có mã mời nào.</p>
+          </div>
+
+          <!-- Security Event Logs -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-slate-900 dark:text-white">Nhật ký Bảo mật gần đây</h3>
+              <div class="flex flex-wrap gap-1.5 text-xs">
+                <template x-for="ev in ['', 'rate_limit', 'spam_register', 'honeypot', 'brute_force', 'ip_banned', 'invalid_key']" :key="ev">
+                  <button @click="secEventFilter=ev; loadSecurity()"
+                    :class="secEventFilter===ev ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'"
+                    class="px-2.5 py-1 rounded-lg font-medium transition" x-text="ev || 'Tất cả'"></button>
+                </template>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-96">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-950/60 text-slate-500 text-left uppercase">
+                  <tr>
+                    <th class="px-4 py-2.5">Thời gian</th>
+                    <th class="px-4 py-2.5">Sự kiện</th>
+                    <th class="px-4 py-2.5">IP</th>
+                    <th class="px-4 py-2.5">Đường dẫn &amp; Chi tiết</th>
+                    <th class="px-4 py-2.5 text-right">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <template x-for="(ev, idx) in (security.events || [])" :key="idx">
+                    <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td class="px-4 py-2.5 whitespace-nowrap text-slate-400" x-text="formatDate(ev.ts)"></td>
+                      <td class="px-4 py-2.5 whitespace-nowrap">
+                        <span :class="eventBadgeClass(ev.event)" class="px-2 py-0.5 rounded-md font-semibold" x-text="ev.event"></span>
+                      </td>
+                      <td class="px-4 py-2.5 font-mono font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap" x-text="ev.ip"></td>
+                      <td class="px-4 py-2.5 font-mono text-slate-500 dark:text-slate-400">
+                        <span x-text="ev.method + ' ' + ev.path"></span>
+                        <span x-show="ev.meta && Object.keys(ev.meta).length" class="ml-2 text-[11px] text-slate-400" x-text="JSON.stringify(ev.meta)"></span>
+                      </td>
+                      <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                        <button x-show="ev.ip !== security.your_ip" @click="banIpSubmit(ev.ip)" class="text-rose-600 hover:underline font-semibold">Chặn 1h</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p x-show="!security.events || security.events.length===0" class="text-xs text-slate-400 text-center py-8">Chưa ghi nhận sự kiện bảo mật nào.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: PROFILE & SECURITY ==================== -->
+        <section x-show="page==='profile'" class="grid lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-5 min-w-0 space-y-5">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div class="flex items-center gap-3.5">
+                <div class="w-14 h-14 rounded-2xl bg-brand-600 text-white text-xl font-bold flex items-center justify-center uppercase"
+                     x-text="(user?.username || 'U').slice(0,2)"></div>
+                <div>
+                  <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="user?.username"></h3>
+                  <span class="text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300" x-text="user?.role"></span>
+                </div>
+              </div>
+              <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-sm">
+                <div class="flex justify-between"><span class="text-slate-500">Email</span><span class="font-medium" x-text="user?.email || '—'"></span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Trạng thái</span><span class="font-semibold text-emerald-600 capitalize" x-text="user?.status || 'active'"></span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Ngày tạo</span><span class="font-medium" x-text="formatDate(user?.created_at)"></span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Đăng nhập cuối</span><span class="font-medium" x-text="formatDate(user?.last_login_at)"></span></div>
+              </div>
+            </div>
+
+            <!-- Developer JWT Token -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-sm text-slate-900 dark:text-white">JWT Bearer Token</h4>
+                <button @click="showToken=!showToken" class="text-xs font-medium text-brand-600 hover:underline" x-text="showToken ? 'Ẩn' : 'Hiển thị'"></button>
+              </div>
+              <p class="text-xs text-slate-500">Dùng token này cho Postman / cURL. Đăng xuất sẽ thu hồi token ngay lập tức.</p>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3 font-mono text-[11px] break-all text-slate-600 dark:text-slate-300"
+                   x-text="showToken ? token : (token.slice(0, 22) + '••••••••••••••••••••••')"></div>
+              <button @click="copyText(token, 'Đã sao chép JWT Token')" class="w-full rounded-xl border border-slate-200 dark:border-slate-700 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">Sao chép JWT Token</button>
+            </div>
+          </div>
+
+          <!-- Change Password -->
+          <div class="lg:col-span-7 min-w-0">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+              <div>
+                <h3 class="font-bold text-slate-900 dark:text-white">Đổi mật khẩu</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Mật khẩu mới tối thiểu 8 ký tự gồm chữ và số. Mọi phiên đăng nhập cũ trên thiết bị khác sẽ bị đăng xuất tự động.</p>
+              </div>
+              <form @submit.prevent="changePassword()" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mật khẩu hiện tại</label>
+                  <input x-model="pwForm.current_password" type="password" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mật khẩu mới</label>
+                  <input x-model="pwForm.new_password" type="password" required minlength="8" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Xác nhận mật khẩu mới</label>
+                  <input x-model="pwForm.confirm_password" type="password" required minlength="8" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <button type="submit" :disabled="pwLoading" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-5 py-2.5 disabled:opacity-60">
+                  <span x-show="!pwLoading">Cập nhật mật khẩu</span>
+                  <span x-show="pwLoading">Đang lưu...</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 safe-bottom z-20">
+      <div class="flex justify-around py-2">
+        <template x-for="item in menu.filter(m => ['dashboard','keys','data', user?.role==='admin' ? 'security' : 'schemas', 'profile'].includes(m.id))" :key="item.id">
+          <button @click="navigate(item.id)" class="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-semibold"
+            :class="page===item.id ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400'">
+            <span x-text="item.short"></span>
+          </button>
+        </template>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: CREATE / EDIT API KEY ==================== -->
+  <div x-show="keyModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="keyModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="createdKeyFull ? 'Lưu API Key của bạn ngay' : (editingKeyId ? 'Cập nhật API Key' : 'Tạo API Key mới')"></h3>
+
+      <div x-show="createdKeyFull" class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 space-y-2.5">
+        <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">Khóa đầy đủ chỉ hiển thị 1 lần duy nhất (chỉ lưu mã băm trên server):</p>
+        <code class="block text-xs font-mono break-all bg-white dark:bg-slate-950 p-2.5 rounded-lg border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200" x-text="createdKeyFull"></code>
+        <button @click="copyText(createdKeyFull, 'Đã sao chép API Key đầy đủ!')" class="w-full rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold py-2">Sao chép Key ngay</button>
+      </div>
+
+      <div x-show="!createdKeyFull" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tên nhận diện</label>
+          <input x-model="keyForm.name" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="vd: Website chính">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Domains được phép (mỗi dòng 1 domain)</label>
+          <textarea x-model="keyForm.domainsText" rows="3" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="example.com&#10;*.example.com&#10;localhost"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Giới hạn Schemas (tuỳ chọn, cách nhau dấu phẩy)</label>
+          <input x-model="keyForm.schemasText" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none" placeholder="Để trống = tất cả schema (vd: pageviews, products)">
+        </div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+          <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">Phân quyền API Key (Scopes)</p>
+          <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <input type="checkbox" x-model="keyForm.scopeCollect" class="rounded accent-brand-600">
+            <span><strong>collect</strong> — Ghi dữ liệu công khai (POST /public/collect, Pixel)</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <input type="checkbox" x-model="keyForm.scopeRead" class="rounded accent-sky-600">
+            <span><strong>read</strong> — Đọc dữ liệu Headless CMS (GET /public/data/{schema})</span>
+          </label>
+        </div>
+        <div x-show="keyForm.scopeRead">
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Ẩn trường nhạy cảm khi Public Read (cách dấu phẩy)</label>
+          <input x-model="keyForm.hiddenFieldsText" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="vd: email, phone, internal_note">
+        </div>
+        <p x-show="keyError" class="text-xs text-rose-600 font-medium" x-text="keyError"></p>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button @click="keyModal=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Đóng</button>
+        <button x-show="!createdKeyFull" @click="saveKey()" :disabled="loading" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold disabled:opacity-60"
+          x-text="editingKeyId ? 'Lưu thay đổi' : 'Tạo Key'"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EMBED CODE GENERATOR ==================== -->
+  <div x-show="embedModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="embedModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg text-slate-900 dark:text-white">Mã nhúng tích hợp</h3>
+          <p class="text-xs text-slate-500" x-text="'Key: ' + (embedKey?.name || '')"></p>
+        </div>
+        <button @click="embedModal=false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+      <div class="flex flex-wrap gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+        <button @click="embedTab='beacon'" :class="embedTab==='beacon' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">JS Beacon</button>
+        <button @click="embedTab='batch'" :class="embedTab==='batch' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Batch</button>
+        <button @click="embedTab='read'" :class="embedTab==='read' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Public Read</button>
+        <button @click="embedTab='form'" :class="embedTab==='form' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">HTML Form</button>
+        <button @click="embedTab='pixel'" :class="embedTab==='pixel' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Pixel 1x1</button>
+        <button @click="embedTab='php'" :class="embedTab==='php' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">PHP</button>
+        <button @click="embedTab='curl'" :class="embedTab==='curl' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">cURL</button>
+      </div>
+      <pre class="rounded-xl bg-slate-950 text-slate-200 p-4 text-xs font-mono overflow-x-auto max-h-80" x-text="getEmbedCode()"></pre>
+      <div class="flex justify-end gap-2">
+        <button @click="copyText(getEmbedCode(), 'Đã sao chép mã nhúng!')" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 text-sm font-semibold">Sao chép đoạn mã</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CREATE / EDIT SCHEMA ==================== -->
+  <div x-show="schemaModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="schemaModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="editingSchemaName ? 'Chỉnh sửa Schema' : 'Tạo Schema mới'"></h3>
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <span class="text-slate-400">Mẫu nhanh:</span>
+        <button type="button" @click="applySchemaPreset('pageviews')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">Pageviews</button>
+        <button type="button" @click="applySchemaPreset('contacts')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">Contact Lead</button>
+        <button type="button" @click="applySchemaPreset('products')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 font-medium">Products</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tên Schema</label>
+          <input x-model="schemaForm.name" :disabled="!!editingSchemaName" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm font-mono disabled:opacity-60" placeholder="vd: pageviews">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mô tả</label>
+          <input x-model="schemaForm.description" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm" placeholder="Mô tả ngắn mục đích của schema">
+        </div>
+
+        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 cursor-pointer">
+          <div>
+            <p class="text-xs font-bold text-emerald-800 dark:text-emerald-300">Bật kiểm tra dữ liệu nghiêm ngặt (Strict Validation)</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Tự động từ chối (HTTP 422) nếu dữ liệu thiếu trường bắt buộc hoặc sai kiểu.</p>
+          </div>
+          <input type="checkbox" x-model="schemaForm.enforce_validation" class="h-4 w-4 accent-emerald-600 rounded">
+        </label>
+
+        <!-- Visual Builder vs JSON Tabs -->
+        <div class="flex gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+          <button type="button" @click="schemaEditorTab='visual'" :class="schemaEditorTab==='visual' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="flex-1 py-1.5 rounded-lg">Tạo trường trực quan</button>
+          <button type="button" @click="syncFieldsToJson(); schemaEditorTab='json'" :class="schemaEditorTab==='json' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="flex-1 py-1.5 rounded-lg">JSON Schema nâng cao</button>
+        </div>
+
+        <div x-show="schemaEditorTab==='visual'" class="space-y-2 max-h-52 overflow-y-auto pr-1">
+          <template x-for="(f, idx) in schemaFields" :key="idx">
+            <div class="grid grid-cols-12 gap-1.5 items-center">
+              <input x-model="f.name" @input="syncFieldsToJson()" placeholder="tên_trường" class="col-span-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+              <select x-model="f.type" @change="syncFieldsToJson()" class="col-span-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs">
+                <option value="string">string</option>
+                <option value="number">number</option>
+                <option value="integer">integer</option>
+                <option value="boolean">boolean</option>
+                <option value="array">array</option>
+                <option value="object">object</option>
+              </select>
+              <select x-model="f.format" @change="syncFieldsToJson()" :disabled="f.type!=='string'" class="col-span-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1.5 text-[11px] disabled:opacity-40">
+                <option value="">—</option>
+                <option value="email">email</option>
+                <option value="uri">url</option>
+                <option value="date">date</option>
+              </select>
+              <label class="col-span-2 flex items-center justify-center gap-1 text-[11px] text-slate-600 dark:text-slate-300">
+                <input type="checkbox" x-model="f.required" @change="syncFieldsToJson()" class="rounded accent-brand-600"> Req
+              </label>
+              <button type="button" @click="removeSchemaField(idx)" class="col-span-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg py-1 text-xs">✕</button>
+            </div>
+          </template>
+          <button type="button" @click="addSchemaField()" class="w-full py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-brand-600 hover:bg-brand-50/40">+ Thêm trường</button>
+        </div>
+
+        <div x-show="schemaEditorTab==='json'">
+          <textarea x-model="schemaForm.schemaJson" rows="6" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-xs font-mono" placeholder='{"type":"object","properties":{"title":{"type":"string"}}}'></textarea>
+        </div>
+
+        <!-- Auto-TTL & Hosted Form Options -->
+        <div class="grid sm:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Auto-TTL tự xóa sau (ngày)</label>
+            <input type="number" min="0" max="3650" x-model.number="schemaForm.ttl_days" placeholder="0 = lưu vĩnh viễn"
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs">
+          </div>
+          <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-950/20 cursor-pointer self-end">
+            <span class="text-xs font-semibold text-sky-800 dark:text-sky-300">Bật Hosted Form (/f/...)</span>
+            <input type="checkbox" x-model="schemaForm.form_enabled" class="h-4 w-4 accent-sky-600 rounded">
+          </label>
+        </div>
+
+        <div x-show="schemaForm.form_enabled" class="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-3 space-y-2.5 text-xs">
+          <div class="grid sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Đường dẫn Form (/f/slug)</label>
+              <input x-model="schemaForm.form_slug" placeholder="tu-dong-neu-de-trong" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Tiêu đề biểu mẫu</label>
+              <input x-model="schemaForm.form_title" placeholder="vd: Đăng ký tư vấn" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Lời cảm ơn sau khi gửi</label>
+            <input x-model="schemaForm.form_success_message" placeholder="Cảm ơn bạn đã liên hệ! Chúng tôi sẽ phản hồi sớm." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5">
+          </div>
+        </div>
+
+        <p x-show="schemaError" class="text-xs text-rose-600 font-medium" x-text="schemaError"></p>
+      </div>
+      <div class="flex gap-2">
+        <button @click="schemaModal=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Hủy</button>
+        <button @click="saveSchema()" :disabled="loading" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold">Lưu Schema</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CREATE / EDIT DOCUMENT ==================== -->
+  <div x-show="docModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="docModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+      <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="(editingDocId ? 'Sửa bản ghi trong ' : 'Thêm bản ghi vào ') + dataSchema"></h3>
+      <textarea x-model="docFormJson" rows="10" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3.5 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
+      <p x-show="docError" class="text-xs text-rose-600 font-medium" x-text="docError"></p>
+      <div class="flex gap-2">
+        <button @click="docModal=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Hủy</button>
+        <button @click="saveDoc()" :disabled="loading" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold">Lưu JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: INSPECT DOCUMENT ==================== -->
+  <div x-show="inspectDoc" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="inspectDoc=null"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Chi tiết Document</h3>
+          <p class="text-xs font-mono text-slate-400" x-text="inspectDoc?.id"></p>
+        </div>
+        <button @click="inspectDoc=null" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+      <pre class="rounded-xl bg-slate-950 text-emerald-300 p-4 text-xs font-mono overflow-x-auto max-h-96" x-text="inspectDoc ? JSON.stringify(inspectDoc, null, 2) : ''"></pre>
+      <div class="flex justify-end gap-2">
+        <button @click="copyText(JSON.stringify(inspectDoc?.data, null, 2), 'Đã sao chép JSON')" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold">Sao chép JSON</button>
+        <button @click="const r = inspectDoc; inspectDoc=null; openDocModal(r)" class="rounded-xl bg-brand-600 text-white px-4 py-2 text-xs font-semibold">Chỉnh sửa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BULK IMPORT JSON ==================== -->
+  <div x-show="importModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="importModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
+      <div>
+        <h3 class="font-bold text-lg text-slate-900 dark:text-white">Import JSON hàng loạt</h3>
+        <p class="text-xs text-slate-500">Dán một mảng JSON tối đa 100 bản ghi vào schema <code class="font-mono font-semibold" x-text="dataSchema"></code>.</p>
+      </div>
+      <textarea x-model="importJsonText" rows="9" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3.5 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
+      <p x-show="importError" class="text-xs text-rose-600 font-medium" x-text="importError"></p>
+      <div class="flex gap-2">
+        <button @click="importModal=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Hủy</button>
+        <button @click="submitBulkImport()" :disabled="loading" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold">Import ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CREATE / EDIT WEBHOOK ==================== -->
+  <div x-show="webhookModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="webhookModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="createdWebhookSecret ? 'Lưu Signing Secret ngay' : (editingWebhookId ? 'Sửa kênh cảnh báo' : 'Thêm Webhook / Telegram')"></h3>
+
+      <div x-show="createdWebhookSecret" class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 space-y-2.5">
+        <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">Dùng secret này để xác minh header <code class="font-mono">X-Webhook-Signature</code> (chỉ hiện 1 lần):</p>
+        <code class="block text-xs font-mono break-all bg-white dark:bg-slate-950 p-2.5 rounded-lg border border-amber-200 dark:border-amber-800" x-text="createdWebhookSecret"></code>
+        <button @click="copyText(createdWebhookSecret, 'Đã sao chép Signing Secret!')" class="w-full rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold py-2">Sao chép Secret</button>
+      </div>
+
+      <div x-show="!createdWebhookSecret" class="space-y-3">
+        <div x-show="!editingWebhookId" class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+          <button type="button" @click="webhookForm.type='telegram'" :class="webhookForm.type==='telegram' ? 'bg-white dark:bg-slate-900 text-sky-600 shadow-sm' : 'text-slate-500'" class="py-2 rounded-lg">Telegram Bot</button>
+          <button type="button" @click="webhookForm.type='http'" :class="webhookForm.type==='http' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="py-2 rounded-lg">HTTP Webhook</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tên kênh</label>
+          <input x-model="webhookForm.name" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm" placeholder="vd: Báo đơn hàng Telegram">
+        </div>
+
+        <template x-if="webhookForm.type==='telegram'">
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Telegram Bot Token <span x-show="editingWebhookId" class="text-slate-400 font-normal">(để trống nếu không đổi)</span></label>
+              <input x-model="webhookForm.telegram_bot_token" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="123456789:AAHxxxxxxxxxxxxxxxx">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Chat ID (cá nhân hoặc nhóm)</label>
+              <input x-model="webhookForm.telegram_chat_id" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="vd: -1001234567890 hoặc 987654321">
+            </div>
+          </div>
+        </template>
+
+        <template x-if="webhookForm.type==='http'">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Public Webhook URL (HTTPS)</label>
+            <input x-model="webhookForm.url" type="url" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="https://hooks.yourdomain.com/ingest">
+          </div>
+        </template>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Chỉ kích hoạt cho Schemas (tuỳ chọn)</label>
+          <input x-model="webhookForm.schemasText" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="Để trống = tất cả (vd: contacts, orders)">
+        </div>
+        <p x-show="webhookError" class="text-xs text-rose-600 font-medium" x-text="webhookError"></p>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button @click="webhookModal=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Đóng</button>
+        <button x-show="!createdWebhookSecret" @click="saveWebhook()" :disabled="loading" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold">Lưu kênh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CREATE PROJECT ==================== -->
+  <div x-show="projectModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="projectModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div>
+        <h3 class="font-bold text-lg text-slate-900 dark:text-white">Tạo Project / Workspace mới</h3>
+        <p class="text-xs text-slate-500">Tách riêng dữ liệu, API Keys, Schemas và Webhooks cho từng dự án.</p>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tên dự án</label>
+          <input x-model="projectForm.name" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm" placeholder="vd: Website Bán Hàng">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Slug (tuỳ chọn)</label>
+          <input x-model="projectForm.slug" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="vd: shop-web (để trống = tự sinh)">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mô tả ngắn</label>
+          <input x-model="projectForm.description" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm" placeholder="Mục đích của workspace này">
+        </div>
+        <p x-show="projectError" class="text-xs text-rose-600 font-medium" x-text="projectError"></p>
+      </div>
+      <div class="flex gap-2">
+        <button @click="projectModal=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Hủy</button>
+        <button @click="createProject()" :disabled="loading" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold">Tạo Project</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: PLANS OVERVIEW (FOR ALL USERS) ==================== -->
+  <div x-show="plansModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="plansModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="t('plans_modal_title')"></h3>
+          <p class="text-xs text-slate-500 mt-0.5" x-text="t('plans_modal_sub')"></p>
+        </div>
+        <button type="button" @click="plansModal=false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <template x-for="pid in ['free', 'pro', 'business']" :key="pid">
+          <div x-show="plans[pid]" class="rounded-2xl p-5 flex flex-col justify-between border"
+               :class="(summary.quota?.plan === pid) ? 'border-2 border-brand-600 bg-brand-50/30 dark:bg-brand-950/20' : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50'">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="font-bold text-base text-slate-900 dark:text-white" x-text="plans[pid]?.label"></h4>
+                <span x-show="summary.quota?.plan === pid" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-600 text-white" x-text="t('current_plan')"></span>
+              </div>
+              <p class="mt-1.5 text-xs text-slate-500" x-text="lang==='en' ? plans[pid]?.description_en : plans[pid]?.description_vi"></p>
+              <p class="mt-4 text-2xl font-extrabold text-slate-900 dark:text-white">
+                <span x-text="formatPlanPrice(plans[pid] || {})"></span>
+                <span x-show="(lang==='vi' ? plans[pid]?.price_vnd : plans[pid]?.price_usd) > 0" class="text-xs font-normal text-slate-500" x-text="' ' + t('per_month')"></span>
+              </p>
+              <ul class="mt-4 space-y-2 text-xs text-slate-600 dark:text-slate-300 border-t border-slate-200/70 dark:border-slate-800 pt-3">
+                <li class="flex justify-between"><span x-text="t('quota_docs')"></span><strong class="font-mono" x-text="Number(plans[pid]?.documents||0).toLocaleString()"></strong></li>
+                <li class="flex justify-between"><span x-text="t('quota_pub_req')"></span><strong class="font-mono" x-text="Number(plans[pid]?.public_req_month||0).toLocaleString()"></strong></li>
+                <li class="flex justify-between"><span x-text="t('quota_keys')"></span><strong class="font-mono" x-text="Number(plans[pid]?.api_keys||0).toLocaleString()"></strong></li>
+                <li class="flex justify-between"><span x-text="t('quota_schemas')"></span><strong class="font-mono" x-text="Number(plans[pid]?.schemas||0).toLocaleString()"></strong></li>
+                <li class="flex justify-between"><span x-text="t('quota_webhooks')"></span><strong class="font-mono" x-text="Number(plans[pid]?.webhooks||0).toLocaleString()"></strong></li>
+                <li class="flex justify-between"><span x-text="t('quota_projects')"></span><strong class="font-mono" x-text="Number(plans[pid]?.projects||0).toLocaleString()"></strong></li>
+              </ul>
+            </div>
+            <button x-show="pid !== 'free' && summary.quota?.plan !== pid" type="button" @click="upgradeTargetPlan = pid"
+              class="mt-5 w-full rounded-xl py-2.5 text-xs font-semibold transition"
+              :class="upgradeTargetPlan === pid ? 'bg-brand-700 text-white' : 'bg-brand-600 hover:bg-brand-700 text-white'"
+              x-text="lang==='en' ? ('Request ' + plans[pid]?.label + ' Upgrade') : ('Đăng ký / Nâng cấp gói ' + plans[pid]?.label)"></button>
+          </div>
+        </template>
+      </div>
+
+      <!-- Inline Upgrade Request Form -->
+      <div x-show="upgradeTargetPlan" class="rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-950/20 p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="font-bold text-sm text-brand-900 dark:text-brand-200"
+              x-text="(lang==='en' ? 'Submit Upgrade Request: ' : 'Đăng ký nâng cấp gói: ') + upgradeTargetPlan.toUpperCase()"></h4>
+          <button type="button" @click="upgradeTargetPlan=''" class="text-xs text-slate-500 hover:underline" x-text="t('cancel')"></button>
+        </div>
+        <form @submit.prevent="submitPlanRequest()" class="grid sm:grid-cols-12 gap-3 text-xs">
+          <div class="sm:col-span-3">
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Chu kỳ</label>
+            <select x-model="upgradeForm.billing_cycle" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+              <option value="monthly">Theo tháng</option>
+              <option value="yearly">Theo năm</option>
+            </select>
+          </div>
+          <div class="sm:col-span-5">
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Email nhận thông báo kích hoạt</label>
+            <input x-model="upgradeForm.contact_email" type="email" required placeholder="you@company.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+          </div>
+          <div class="sm:col-span-4">
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">SĐT / Telegram (tuỳ chọn)</label>
+            <input x-model="upgradeForm.contact_phone" placeholder="@username / 09xx..." class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+          </div>
+          <div class="sm:col-span-9">
+            <input x-model="upgradeForm.note" placeholder="Ghi chú thêm (tên công ty, mã giao dịch, yêu cầu...)" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+          </div>
+          <div class="sm:col-span-3">
+            <button type="submit" :disabled="plansLoading" class="w-full rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5">Gửi yêu cầu</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- User's Own Upgrade Requests History -->
+      <div x-show="myPlanRequests.length > 0" class="space-y-2">
+        <p class="text-xs font-bold text-slate-500 uppercase">Yêu cầu gói của bạn</p>
+        <div class="space-y-1.5">
+          <template x-for="mr in myPlanRequests" :key="mr.id">
+            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs">
+              <span>
+                <strong class="uppercase text-brand-600" x-text="mr.requested_plan"></strong>
+                <span class="text-slate-400" x-text="' (' + mr.billing_cycle + ') • ' + formatDate(mr.created_at)"></span>
+              </span>
+              <span :class="{
+                'bg-amber-100 text-amber-800': mr.status==='pending',
+                'bg-emerald-100 text-emerald-700': mr.status==='approved',
+                'bg-rose-100 text-rose-700': mr.status==='rejected'
+              }" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="mr.status"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button x-show="user?.role==='admin'" type="button" @click="plansModal=false; navigate('plans')" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 text-xs font-semibold" x-text="t('menu_plans')"></button>
+        <button type="button" @click="plansModal=false" class="rounded-xl border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold" x-text="t('close')"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SEND INVITE EMAIL ==================== -->
+  <div x-show="sendInviteModal" class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="sendInviteModal=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div>
+        <h3 class="font-bold text-lg text-slate-900 dark:text-white">Gửi Email lời mời đăng ký</h3>
+        <p class="text-xs text-slate-500">Mã: <code class="font-mono font-bold text-brand-600" x-text="sendInviteTarget?.code"></code> (Gói <strong class="uppercase" x-text="sendInviteTarget?.plan_grant"></strong>)</p>
+      </div>
+      <form @submit.prevent="submitSendInviteEmail()" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Email người nhận</label>
+          <input x-model="sendInviteForm.to" type="email" required placeholder="customer@domain.com" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Ngôn ngữ mẫu email</label>
+          <select x-model="sendInviteForm.lang" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
+            <option value="vi">Tiếng Việt</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Lời nhắn kèm theo (tuỳ chọn)</label>
+          <textarea x-model="sendInviteForm.note" rows="3" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-3" placeholder="Mời bạn trải nghiệm nền tảng Dynamic API..."></textarea>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" @click="sendInviteModal=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Hủy</button>
+          <button type="submit" :disabled="mailLoading" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold">Gửi Email mời</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM DIALOG ==================== -->
+  <div x-show="confirmModal.open" class="fixed inset-0 z-[60] flex items-center justify-center p-4" x-cloak>
+    <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="confirmModal.open=false"></div>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
+      <h3 class="font-bold text-base text-slate-900 dark:text-white" x-text="confirmModal.title"></h3>
+      <p class="text-sm text-slate-600 dark:text-slate-300" x-text="confirmModal.message"></p>
+      <div class="flex gap-2 pt-1">
+        <button @click="confirmModal.open=false" class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold">Hủy</button>
+        <button @click="runConfirmed()" :class="confirmModal.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-600 hover:bg-brand-700'"
+          class="flex-1 rounded-xl text-white py-2.5 text-sm font-semibold">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

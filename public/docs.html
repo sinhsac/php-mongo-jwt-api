@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Reference — Dynamic API Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: #0f172a; }
+    .topbar {
+      position: sticky; top: 0; z-index: 1000;
+      height: 54px; padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      color: #f8fafc;
+    }
+    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; font-weight: 700; font-size: 14px; }
+    .badge {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+    }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: rgba(99, 102, 241, 0.2); color: #a5b4fc;
+    }
+    .actions { display: flex; align-items: center; gap: 8px; }
+    .btn {
+      text-decoration: none; font-size: 12px; font-weight: 600;
+      padding: 7px 12px; border-radius: 9px; transition: all .15s ease; white-space: nowrap;
+    }
+    .btn-ghost { color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
+    .btn-ghost:hover { color: #fff; background: rgba(148, 163, 184, 0.12); }
+    .btn-primary { color: #fff; background: #4f46e5; }
+    .btn-primary:hover { background: #4338ca; }
+    @media (max-width: 520px) {
+      .hide-xs { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a id="home-link" href="./" class="brand">
+      <span class="badge">
+        <svg width="15" height="15" fill="none" stroke="white" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </span>
+      <span>Dynamic API</span>
+      <span class="pill hide-xs">Interactive Docs</span>
+    </a>
+    <div class="actions">
+      <button id="docs-lang" type="button" class="btn btn-ghost" style="cursor:pointer;background:transparent;">VI</button>
+      <a id="yaml-link" href="./openapi.yaml" target="_blank" class="btn btn-ghost hide-xs">openapi.yaml</a>
+      <a id="dash-link" href="./dashboard/" class="btn btn-primary">Mở Dashboard &rarr;</a>
+    </div>
+  </header>
+
+  <div id="scalar-root"></div>
+
+  <script src="./i18n.js?v=3.1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+  <script>
+    (function () {
+      const base = location.pathname.replace(/\/(docs|api-docs)\/?$/, '').replace(/\/$/, '');
+      const originBase = location.origin + base;
+
+      let lang = window.I18N ? I18N.getLang() : 'vi';
+      const syncDocsLang = () => {
+        document.getElementById('docs-lang').textContent = lang === 'vi' ? 'EN' : 'VI';
+        document.getElementById('dash-link').textContent = lang === 'vi' ? 'Mở Dashboard →' : 'Open Dashboard →';
+      };
+      syncDocsLang();
+      document.getElementById('docs-lang').addEventListener('click', () => {
+        lang = window.I18N ? I18N.setLang(lang === 'vi' ? 'en' : 'vi') : (lang === 'vi' ? 'en' : 'vi');
+        syncDocsLang();
+      });
+
+      document.getElementById('home-link').href = (base || '') + '/';
+      document.getElementById('yaml-link').href = base + '/openapi.yaml';
+      document.getElementById('dash-link').href = base + '/dashboard/';
+
+      const savedToken = localStorage.getItem('api_token') || '';
+
+      Scalar.createApiReference('#scalar-root', {
+        url: base + '/openapi.yaml',
+        theme: 'purple',
+        darkMode: localStorage.getItem('theme') !== 'light',
+        layout: 'modern',
+        defaultHttpClient: { targetKey: 'js', clientKey: 'fetch' },
+        servers: [
+          { url: originBase, description: 'Current Server' }
+        ],
+        authentication: savedToken
+          ? {
+              preferredSecurityScheme: 'bearerAuth',
+              securitySchemes: {
+                bearerAuth: { token: savedToken }
+              }
+            }
+          : undefined
+      });
+    })();
+  </script>
+</body>
+</html>
