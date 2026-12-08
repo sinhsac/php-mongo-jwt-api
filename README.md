@@ -1,12 +1,55 @@
 # PHP MongoDB JWT API — Dynamic REST API Platform & BaaS
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-hotrogiaiphapso.info-4F46E5?logo=googlechrome&logoColor=white)](https://hotrogiaiphapso.info)
+[![Free Cloud](https://img.shields.io/badge/Hosted%20Cloud-Free%20Forever-10B981)](https://hotrogiaiphapso.info/dashboard/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
-[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](openapi.yaml)
-[![JWT Auth](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&logoColor=white)](https://jwt.io/)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](https://hotrogiaiphapso.info/docs)
 
-A lightweight, self-hosted **Dynamic REST API Platform & Backend-as-a-Service (BaaS)** built with **PHP 8.1+** and **MongoDB Atlas**. Create dynamic collections on the fly, enforce optional JSON schemas, issue domain-whitelisted Public API Keys for client-side event collection (Google Analytics style), trigger outbound webhooks, host public forms, and manage everything through a built-in mobile-friendly Dashboard UI.
+A lightweight, production-hardened **Dynamic REST API Platform & Backend-as-a-Service (BaaS)** built with **PHP 8.1+** and **MongoDB Atlas**. Spin up dynamic CRUD collections in seconds, enforce optional JSON schemas, issue domain-whitelisted Public API Keys for CORS-safe analytics & headless CMS, publish hosted forms, send Telegram/Webhook alerts, and manage everything from a modern mobile-friendly Dashboard UI.
+
+---
+
+## Try It Free Now — Official Hosted Cloud (`hotrogiaiphapso.info`)
+
+Don't want to set up PHP, Apache, or MongoDB Atlas yourself? **Use our official managed instance at [https://hotrogiaiphapso.info](https://hotrogiaiphapso.info) completely FREE** — no credit card required!
+
+| Resource | Live Link |
+| --- | --- |
+| **Cloud Portal & Overview** | [https://hotrogiaiphapso.info](https://hotrogiaiphapso.info) |
+| **Dashboard (Free Sign-Up)** | [https://hotrogiaiphapso.info/dashboard/](https://hotrogiaiphapso.info/dashboard/) |
+| **Interactive API Docs (Scalar / OpenAPI 3.0)** | [https://hotrogiaiphapso.info/docs](https://hotrogiaiphapso.info/docs) |
+| **Raw OpenAPI 3.0 YAML** | [https://hotrogiaiphapso.info/openapi.yaml](https://hotrogiaiphapso.info/openapi.yaml) |
+| **Live Health & Plans API** | [https://hotrogiaiphapso.info/health](https://hotrogiaiphapso.info/health) · [https://hotrogiaiphapso.info/plans](https://hotrogiaiphapso.info/plans) |
+
+### What's Included in the Free Forever Plan (`$0 / month`)
+
+- **5,000** stored documents on MongoDB Atlas
+- **25,000** public API requests / month (`sendBeacon`, `fetch`, batch ingest, `pixel.gif`, public read)
+- **5** domain-whitelisted Public API Keys (SHA-256 hashed, instant rotation)
+- **8** custom JSON schemas & hosted public forms (`/f/{slug}`)
+- **3** outbound Webhooks / real-time Telegram alerts
+- **2** isolated Workspaces / Projects
+- Full **5-Layer Anti-DDoS & Anti-Spam Shield** enabled out of the box
+
+> **Start in 30 seconds:** Open **[hotrogiaiphapso.info/dashboard](https://hotrogiaiphapso.info/dashboard/)**, create a free account, generate an API key, and start storing data or collecting web analytics right away — or self-host the entire platform on your own server below.
+
+---
+
+## Live Demo & Screenshots
+
+<p align="center">
+  <a href="https://hotrogiaiphapso.info">
+    <img src="docs/screenshots/01-landing-hero.png" alt="Dynamic API Platform — Live Hosted Portal at hotrogiaiphapso.info" width="100%" />
+  </a>
+</p>
+
+| Free Forever Plan & Transparent Quotas | Interactive OpenAPI 3.0 Docs (`/docs`) |
+| :---: | :---: |
+| ![Free Tier & Plans](docs/screenshots/02-free-tier-plans.png) | ![Interactive API Docs](docs/screenshots/03-interactive-docs.png) |
+| **User & Admin Dashboard UI (`/dashboard/`)** | **5-Layer Security & Anti-DDoS Shield** |
+| ![Dashboard UI](docs/screenshots/04-dashboard-ui.png) | ![Security Shield](docs/screenshots/05-security-shield.png) |
 
 ---
 
@@ -14,39 +57,95 @@ A lightweight, self-hosted **Dynamic REST API Platform & Backend-as-a-Service (B
 
 - **Dynamic CRUD & Optional Schema Validation**
   - Store and query arbitrary JSON documents immediately via `/data/{schema}` with pagination, filtering, bulk import, and bulk delete.
-  - Define optional validation schemas via `/schemas` to enforce field types and required attributes.
+  - Define optional validation schemas via `/schemas` to enforce field types, required attributes, and auto-TTL cleanup.
 - **Multi-Project Isolation & Quotas**
   - Organize collections, API keys, webhooks, and analytics under isolated projects (`X-Project-Id`).
   - Built-in plan tiers (`/plans`), quota enforcement, and self-service upgrade requests (`/plan-requests`).
-- **Google Analytics-Style Public API (No CORS Headaches)**
-  - Issue scoped API Keys (`ak_...`, shown once on creation) with **domain whitelisting** (`example.com`, `*.example.com`, `localhost`) and optional schema restrictions.
+- **Google Analytics-Style Public API (Zero CORS Headaches)**
+  - Issue scoped API Keys (`ak_...`, SHA-256 hashed, shown once on creation) with **domain whitelisting** (`example.com`, `*.example.com`, `localhost`) and optional schema restrictions.
   - Exact `Access-Control-Allow-Origin` reflection (never blind `*` on whitelisted origins).
   - Supports `navigator.sendBeacon` (`/public/collect`), batch ingestion (`/public/batch`), public read endpoints (`/public/data/{schema}` with hidden field sanitization), and a zero-JS 1x1 tracking pixel (`/public/pixel.gif`).
-- **Hosted Public Forms & Webhooks**
+- **Hosted Public Forms, Webhooks & Telegram Alerts**
   - Shareable public forms at `/f/{slug}` backed by `/public/forms/{slug}` with built-in spam protection.
-  - Outbound webhooks (`/webhooks`) with delivery logs and one-click test firing.
-- **Edge Security & Anti-DDoS Shield (Pre-Database)**
-  - Runs **before** touching MongoDB: local IP banlist (< 0.5 ms file check), global & per-key burst rate limiting, automated strike-based banning, spam guard, and security audit logging.
+  - Outbound webhooks (`/webhooks`) & Telegram notifications with delivery logs and one-click test firing.
+- **5-Layer Edge Security & Anti-DDoS Shield (Pre-Database)**
+  - Runs **before** touching MongoDB: local `<1 ms` IP banlist, global & per-key sliding-window rate limiting, progressive strike-based auto-ban, SVG CAPTCHA + SHA-256 Proof-of-Work + Honeypot + disposable email filter, NoSQL `$` operator sanitization, and security audit logging.
   - Full JWT session lifecycle with server-side token revocation (`jti` + user-level invalidation on logout/password change) and live account status checks.
 - **Admin Suite & Transactional Mailer**
   - First registered user automatically receives the **`admin`** role.
   - Manage users, invite codes, plan requests, security rules/IP bans, SMTP configuration, DNS checks, customizable email templates, and mail logs.
 - **Built-in Web Interfaces & OpenAPI 3.0**
-  - Landing Page (`/`), Interactive API Docs (`/docs`, `/openapi.yaml`), Hosted Form UI (`/f/{slug}`), and unified User/Admin **Dashboard UI** (`/dashboard/`).
+  - Landing Page (`/`), Interactive API Docs (`/docs`, `/openapi.yaml`), Hosted Form UI (`/f/{slug}`), and unified bilingual (EN/VI) Light/Dark **Dashboard UI** (`/dashboard/`).
   - Supports root or subdirectory deployment (e.g., `https://example.com/api`) via `base_path`.
 
 ---
 
-## Requirements
+## Quick Demo Usage (Using Free Cloud or Self-Hosted)
+
+You can test these commands directly against the free cloud at **`https://hotrogiaiphapso.info`** (or replace `API_BASE` with your self-hosted domain):
+
+### 1. Create a Domain-Whitelisted API Key
+
+```bash
+API_BASE="https://hotrogiaiphapso.info"
+
+curl -X POST "$API_BASE/api-keys" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "My Website",
+    "allowed_domains": ["example.com", "*.example.com", "localhost"],
+    "allowed_schemas": ["pageviews", "events"]
+  }'
+```
+
+> The full key (`ak_...`) is returned **only once** upon creation — store it securely.
+
+### 2. Send Events from Any Browser (`sendBeacon` / `fetch`)
+
+```js
+const API_BASE = 'https://hotrogiaiphapso.info'; // or your self-hosted URL
+const API_KEY  = 'ak_your_key_here';
+
+function track(schema, data) {
+  const payload = { schema, data, beacon: true };
+  if (navigator.sendBeacon) {
+    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+    navigator.sendBeacon(`${API_BASE}/public/collect?api_key=${API_KEY}`, blob);
+  } else {
+    fetch(`${API_BASE}/public/collect?api_key=${API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
+      body: JSON.stringify(payload),
+      mode: 'cors',
+      keepalive: true
+    }).catch(() => {});
+  }
+}
+
+track('pageviews', { path: location.pathname, title: document.title });
+track('events', { name: 'signup_click', plan: 'free' });
+```
+
+### 3. Zero-JS 1x1 Tracking Pixel
+
+```html
+<img src="https://hotrogiaiphapso.info/public/pixel.gif?api_key=ak_xxx&schema=pageviews&path=/pricing"
+     width="1" height="1" alt="" style="display:none" />
+```
+
+---
+
+## Self-Hosting Guide
+
+### Requirements
 
 - **PHP** `>= 8.1` with extensions: `mongodb`, `json`, `mbstring`, `openssl`
 - **Apache2** with `mod_rewrite` and `AllowOverride All` (or Nginx with equivalent front-controller rewrite)
 - **Composer**
 - **MongoDB** / **MongoDB Atlas**
 
----
-
-## Quick Start
+### Installation
 
 ```bash
 # 1. Clone the repository
@@ -95,61 +194,9 @@ Set `'base_path' => '/api'` in `config.inc.php` (leave empty `''` for root domai
 
 ---
 
-## Public API Usage (Analytics & Client-Side Collection)
-
-### 1. Create a Domain-Whitelisted API Key
-
-```bash
-curl -X POST https://api.example.com/api-keys \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Marketing Website",
-    "allowed_domains": ["example.com", "*.example.com", "localhost"],
-    "allowed_schemas": ["pageviews", "events"]
-  }'
-```
-
-> The full key (`ak_...`) is returned **only once** upon creation — store it securely.
-
-### 2. Send Events from Any Browser (`sendBeacon` / `fetch`)
-
-```js
-const API_BASE = 'https://api.example.com';
-const API_KEY  = 'ak_your_key_here';
-
-function track(schema, data) {
-  const payload = { schema, data, beacon: true };
-  if (navigator.sendBeacon) {
-    const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-    navigator.sendBeacon(`${API_BASE}/public/collect?api_key=${API_KEY}`, blob);
-  } else {
-    fetch(`${API_BASE}/public/collect?api_key=${API_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-API-Key': API_KEY },
-      body: JSON.stringify(payload),
-      mode: 'cors',
-      keepalive: true
-    }).catch(() => {});
-  }
-}
-
-track('pageviews', { path: location.pathname, title: document.title });
-track('events', { name: 'signup_click', plan: 'pro' });
-```
-
-### 3. Zero-JS 1x1 Tracking Pixel
-
-```html
-<img src="https://api.example.com/public/pixel.gif?api_key=ak_xxx&schema=pageviews&path=/pricing"
-     width="1" height="1" alt="" style="display:none" />
-```
-
----
-
 ## API Endpoints Overview
 
-Full interactive documentation is served at `/docs` and `/openapi.yaml`.
+Explore and test every endpoint live at **[https://hotrogiaiphapso.info/docs](https://hotrogiaiphapso.info/docs)**.
 
 ### Public & Discovery
 
@@ -171,7 +218,7 @@ Full interactive documentation is served at `/docs` and `/openapi.yaml`.
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
-| `GET` | `/auth/challenge` | None | Anti-bot registration/login challenge |
+| `GET` | `/auth/challenge` | None | Anti-bot SVG CAPTCHA + SHA-256 PoW challenge |
 | `POST` | `/register`, `/login` | None | Register account or sign in for JWT |
 | `POST` | `/logout` | JWT | Revoke current JWT server-side |
 | `GET` | `/me` | JWT | Current user profile & plan info |
@@ -211,6 +258,7 @@ php-mongo-jwt-api/
 ├── .env.example                 # Optional environment override template
 ├── composer.json                # Dependencies (mongodb/mongodb, firebase/php-jwt, phpdotenv)
 ├── openapi.yaml                 # OpenAPI 3.0 specification
+├── docs/screenshots/            # Live UI screenshots
 ├── scripts/
 │   └── init_indexes.php         # MongoDB index setup script
 ├── public/
