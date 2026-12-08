@@ -37,9 +37,9 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=3.4" />
-  <script src="../i18n.js?v=3.4"></script>
-  <script src="./app.js?v=3.4"></script>
+  <link rel="stylesheet" href="./styles.css?v=3.5" />
+  <script src="../i18n.js?v=3.5"></script>
+  <script src="./app.js?v=3.5"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="h-full overflow-x-hidden bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white" x-data="app()" x-cloak>
@@ -1939,20 +1939,26 @@
         <button @click="embedModal=false" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
       </div>
       <div class="flex flex-wrap gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
-        <button @click="embedTab='sdk'" :class="embedTab==='sdk' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">SDK (TS/JS)</button>
+        <button @click="embedTab='sdk'" :class="embedTab==='sdk' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">TS/JS SDK</button>
+        <button @click="embedTab='php'" :class="embedTab==='php' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">PHP SDK</button>
+        <button @click="embedTab='python'" :class="embedTab==='python' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Python SDK</button>
+        <button @click="embedTab='java'" :class="embedTab==='java' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Java SDK</button>
         <button @click="embedTab='beacon'" :class="embedTab==='beacon' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">JS Beacon</button>
         <button @click="embedTab='batch'" :class="embedTab==='batch' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Batch</button>
         <button @click="embedTab='read'" :class="embedTab==='read' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Public Read</button>
         <button @click="embedTab='form'" :class="embedTab==='form' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">HTML Form</button>
         <button @click="embedTab='pixel'" :class="embedTab==='pixel' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">Pixel 1x1</button>
-        <button @click="embedTab='php'" :class="embedTab==='php' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">PHP</button>
         <button @click="embedTab='curl'" :class="embedTab==='curl' ? 'bg-white dark:bg-slate-900 shadow-sm text-brand-600' : 'text-slate-500'" class="px-2.5 py-1.5 rounded-lg">cURL</button>
       </div>
       <pre class="rounded-xl bg-slate-950 text-slate-200 p-4 text-xs font-mono overflow-x-auto max-h-80" x-text="getEmbedCode()"></pre>
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <a href="https://github.com/sinhsac/dynamic-api-sdk" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">
-          Official SDK: @sinhsac/dynamic-api-sdk →
-        </a>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span class="text-slate-400">SDKs:</span>
+          <a href="https://github.com/sinhsac/dynamic-api-sdk" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 hover:underline">TS/JS</a>
+          <a href="https://github.com/sinhsac/dynamic-api-php" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 hover:underline">PHP</a>
+          <a href="https://github.com/sinhsac/dynamic-api-python" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 hover:underline">Python</a>
+          <a href="https://github.com/sinhsac/dynamic-api-java" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 hover:underline">Java</a>
+        </div>
         <button @click="copyText(getEmbedCode(), 'Đã sao chép mã nhúng!')" class="rounded-xl bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 text-sm font-semibold">Sao chép đoạn mã</button>
       </div>
     </div>

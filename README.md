@@ -23,7 +23,7 @@ Don't want to set up PHP, Apache, or MongoDB Atlas yourself? **Use our official 
 | **Interactive API Docs (Scalar / OpenAPI 3.0)** | [https://hotrogiaiphapso.info/docs](https://hotrogiaiphapso.info/docs) |
 | **Raw OpenAPI 3.0 YAML** | [https://hotrogiaiphapso.info/openapi.yaml](https://hotrogiaiphapso.info/openapi.yaml) |
 | **Live Health & Plans API** | [https://hotrogiaiphapso.info/health](https://hotrogiaiphapso.info/health) · [https://hotrogiaiphapso.info/plans](https://hotrogiaiphapso.info/plans) |
-| **Official TypeScript / JS SDK** | [sinhsac/dynamic-api-sdk](https://github.com/sinhsac/dynamic-api-sdk) (`npm install github:sinhsac/dynamic-api-sdk`) |
+| **Official SDKs (Client & Server)** | [TS/JS](https://github.com/sinhsac/dynamic-api-sdk) · [PHP](https://github.com/sinhsac/dynamic-api-php) · [Python](https://github.com/sinhsac/dynamic-api-python) · [Java](https://github.com/sinhsac/dynamic-api-java) |
 
 ### What's Included in the Free Forever Plan (`$0 / month`)
 

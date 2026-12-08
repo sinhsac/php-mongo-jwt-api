@@ -97,15 +97,15 @@
       s5_desc: 'Loại bỏ toàn bộ toán tử $ độc hại, kiểm tra JSON Schema và cô lập theo Project.',
 
       // Landing SDK
-      sdk_eyebrow: 'Official TypeScript / JavaScript SDK',
-      sdk_title: 'Tích hợp vào dự án khác chỉ với 3 dòng mã',
-      sdk_sub: 'Gói SDK chính thức @sinhsac/dynamic-api-sdk (0 dependency) hỗ trợ Browser, React/Next.js, Vue và Node.js 18+ với đầy đủ Analytics, Headless CMS, Dynamic CRUD và tự động Retry.',
-      sdk_b1: '0 dependency — chạy trên Browser, Node.js, Deno & Bun',
-      sdk_b2: 'Hỗ trợ ESM, CJS, TypeScript (.d.ts) & Browser CDN',
-      sdk_b3: 'Tự động gom batch EventQueue, sendBeacon & SPA Pageviews',
+      sdk_eyebrow: 'Official SDK Hub — TS/JS • PHP • Python • Java',
+      sdk_title: 'Tích hợp vào mọi dự án chỉ với vài dòng mã',
+      sdk_sub: 'Bộ 4 thư viện SDK chính thức (Client & Server-side) hỗ trợ Browser/Node.js, PHP 8.1+ (Laravel/WordPress), Python 3.9+ (FastAPI/Django) và Java 11+ (Spring Boot/Maven/Gradle).',
+      sdk_b1: 'Nhẹ tối đa (0 dependency cho JS/PHP/Python) — chống xung đột',
+      sdk_b2: 'Hỗ trợ đầy đủ Analytics, Batch, Headless CMS & JWT CRUD',
+      sdk_b3: 'Tự động Retry exponential backoff, Timeout & phân tách Workspace',
       sdk_b4: 'Đóng gói & phát hành tự động qua GitHub Actions Releases',
       sdk_btn_repo: 'Xem mã nguồn SDK trên GitHub',
-      sdk_btn_release: 'Tải gói Release (.tgz / CDN)',
+      sdk_btn_release: 'Tải gói Release',
 
       // Landing Pricing
       price_eyebrow: 'Bảng giá & Gói dịch vụ',
@@ -407,15 +407,15 @@
       s5_desc: 'Strips dangerous $ NoSQL operators, validates JSON Schema, and isolates data per Project.',
 
       // Landing SDK
-      sdk_eyebrow: 'Official TypeScript / JavaScript SDK',
-      sdk_title: 'Integrate into any project in 3 lines of code',
-      sdk_sub: 'Official zero-dependency @sinhsac/dynamic-api-sdk for Browser, React/Next.js, Vue, and Node.js 18+ with Analytics, Headless CMS, fluent Dynamic CRUD, and automatic retries.',
-      sdk_b1: 'Zero dependencies — works in Browser, Node.js, Deno & Bun',
-      sdk_b2: 'Ships ESM, CJS, full TypeScript (.d.ts) & Browser CDN bundle',
-      sdk_b3: 'Built-in sendBeacon, buffered EventQueue & SPA auto-pageviews',
-      sdk_b4: 'Automated CI build & package publishing via GitHub Actions',
+      sdk_eyebrow: 'Official SDK Hub — TS/JS • PHP • Python • Java',
+      sdk_title: 'Integrate into any stack in a few lines of code',
+      sdk_sub: '4 official client & server-side SDKs covering Browser/Node.js, PHP 8.1+ (Laravel/WordPress), Python 3.9+ (FastAPI/Django), and Java 11+ (Spring Boot/Maven/Gradle).',
+      sdk_b1: 'Ultra-lightweight (zero dependencies for JS, PHP & Python)',
+      sdk_b2: 'Full support for Analytics, Batch, Headless CMS & JWT CRUD',
+      sdk_b3: 'Built-in exponential-backoff retries, timeouts & Workspaces',
+      sdk_b4: 'Automated CI testing & package publishing via GitHub Actions',
       sdk_btn_repo: 'View SDK on GitHub',
-      sdk_btn_release: 'Download Release (.tgz / CDN)',
+      sdk_btn_release: 'Download Release',
 
       // Landing Pricing
       price_eyebrow: 'Plans & Pricing',

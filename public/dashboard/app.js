@@ -1353,6 +1353,49 @@ function app() {
         return lines.join('\n');
       }
 
+      if (this.embedTab === 'python') {
+        const scopes = this.embedKey?.scopes || ['collect'];
+        const lines = [
+          `# Cài đặt Python SDK (0 dependency):`,
+          `# pip install git+https://github.com/sinhsac/dynamic-api-python.git`,
+          `from dynamic_api import DynamicApiClient`,
+          ``,
+          `api = DynamicApiClient(`,
+          `    base_url="${this.originBase}",`,
+          `    api_key="${keyPlaceholder}",`,
+          `    project_id="${this.activeProject || 'default'}",`,
+          `)`,
+        ];
+        if (scopes.includes('collect')) {
+          lines.push(``, `api.track("${schemaName}", {"source": "python_backend", "status": "ok"})`);
+        }
+        if (scopes.includes('read')) {
+          lines.push(``, `res = api.cms_list("${schemaName}", limit=20, order="desc")`, `print(res["data"])`);
+        }
+        return lines.join('\n');
+      }
+
+      if (this.embedTab === 'java') {
+        const scopes = this.embedKey?.scopes || ['collect'];
+        const lines = [
+          `// JitPack / Maven: com.github.sinhsac:dynamic-api-java:v1.0.0`,
+          `import io.github.sinhsac.dynamicapi.*;`,
+          `import java.util.Map;`,
+          ``,
+          `DynamicApiClient api = DynamicApiClient.builder("${this.originBase}")`,
+          `        .apiKey("${keyPlaceholder}")`,
+          `        .projectId("${this.activeProject || 'default'}")`,
+          `        .build();`,
+        ];
+        if (scopes.includes('collect')) {
+          lines.push(``, `api.track("${schemaName}", Map.of("source", "java_service", "status", "ok"));`);
+        }
+        if (scopes.includes('read')) {
+          lines.push(``, `var res = api.cmsList("${schemaName}", QueryOptions.create().limit(20).order("desc"));`);
+        }
+        return lines.join('\n');
+      }
+
       if (this.embedTab === 'beacon') {
         return `<script>
 (function() {
@@ -1419,20 +1462,25 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
         return `<img src="${this.originBase}/public/pixel.gif?api_key=${keyPlaceholder}&schema=${schemaName}&t=Home" width="1" height="1" alt="" style="display:none" />`;
       }
       if (this.embedTab === 'php') {
-        return `<?php
-$ch = curl_init('${this.originBase}/public/data/${schemaName}');
-curl_setopt_array($ch, [
-    CURLOPT_POST => true,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_HTTPHEADER => [
-        'Content-Type: application/json',
-        'X-API-Key: ${keyPlaceholder}',
-        'Origin: https://${domainSample}',
-    ],
-    CURLOPT_POSTFIELDS => json_encode(['title' => 'Hello from PHP', 'status' => 'active']),
-]);
-$response = curl_exec($ch);
-curl_close($ch);`;
+        const scopes = this.embedKey?.scopes || ['collect'];
+        const lines = [
+          `<?php`,
+          `// Official PHP 8.1+ SDK (0 dependency): https://github.com/sinhsac/dynamic-api-php`,
+          `use DynamicApi\\DynamicApiClient;`,
+          ``,
+          `$api = new DynamicApiClient([`,
+          `    'base_url'   => '${this.originBase}',`,
+          `    'api_key'    => '${keyPlaceholder}',`,
+          `    'project_id' => '${this.activeProject || 'default'}',`,
+          `]);`,
+        ];
+        if (scopes.includes('collect')) {
+          lines.push(``, `$api->track('${schemaName}', ['source' => 'php_backend', 'status' => 'ok']);`);
+        }
+        if (scopes.includes('read')) {
+          lines.push(``, `$res = $api->cmsList('${schemaName}', ['limit' => 20, 'order' => 'desc']);`);
+        }
+        return lines.join('\n');
       }
       return `curl -X POST "${this.originBase}/public/data/${schemaName}" \\
   -H "X-API-Key: ${keyPlaceholder}" \\
