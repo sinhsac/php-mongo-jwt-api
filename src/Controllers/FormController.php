@@ -79,6 +79,7 @@ class FormController
         }
 
         $challenge = SpamGuard::issueChallenge($ip);
+        QuotaService::recordAndEnforcePublicRequest((string)$doc['user_id'], 1, false);
 
         Response::json([
             'slug'            => (string)$doc['form_slug'],
@@ -158,6 +159,7 @@ class FormController
 
         $res = Database::documents()->insertOne($insertDoc);
         $insertedId = (string)$res->getInsertedId();
+        QuotaService::adjustResourceCount($ownerId, 'documents', 1);
 
         WebhookService::dispatchDocumentEvent(
             $ownerId,

@@ -352,6 +352,7 @@ class DataController
 
         $result = Database::documents()->insertOne($doc);
         $doc['_id'] = $result->getInsertedId();
+        QuotaService::adjustResourceCount($user['sub'], 'documents', 1);
 
         WebhookService::dispatchDocumentEvent(
             $user['sub'],
@@ -398,6 +399,9 @@ class DataController
             ProjectController::projectFilter($projectId)
         );
         $res = Database::documents()->deleteMany($filter);
+        if ($res->getDeletedCount() > 0) {
+            QuotaService::adjustResourceCount($user['sub'], 'documents', -$res->getDeletedCount());
+        }
 
         Response::json([
             'message' => 'Bulk delete completed',
@@ -446,6 +450,7 @@ class DataController
         }
 
         $res = Database::documents()->insertMany($docs);
+        QuotaService::adjustResourceCount($user['sub'], 'documents', $res->getInsertedCount());
         Response::json([
             'message'  => 'Imported successfully',
             'inserted' => $res->getInsertedCount(),
@@ -549,6 +554,7 @@ class DataController
         if ($result->getDeletedCount() === 0) {
             Response::error('Document not found', 404);
         }
+        QuotaService::adjustResourceCount($user['sub'], 'documents', -1);
         Response::json(['message' => 'Deleted']);
     }
 }

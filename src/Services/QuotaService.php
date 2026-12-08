@@ -10,12 +10,17 @@ use MongoDB\BSON\UTCDateTime;
 
 /**
  * Dynamic SaaS Plans & Quotas Engine (Free / Pro / Business).
- * Admin can configure prices, descriptions, and quota limits at runtime (stored in MongoDB `settings`).
- * Public requests are counted locally per month for <1ms enforcement without hammering MongoDB Atlas.
+ *
+ * Atlas-Safe Design:
+ * - Monthly request counters (public + private) are stored 100% locally in atomic locked files
+ *   under storage/usage/ (<0.3ms, ZERO MongoDB Atlas reads/writes per request).
+ * - Resource counts (documents, api_keys, schemas, webhooks, projects) are cached locally for 30s
+ *   and adjusted in-place on writes, preventing countDocuments() storms against MongoDB Atlas.
  */
 class QuotaService
 {
     private const PLANS_CACHE_TTL = 15;
+    private const COUNTS_CACHE_TTL = 30;
 
     public const PLANS = [
         'free' => [
@@ -65,6 +70,11 @@ class QuotaService
         ],
     ];
 
+    public static function defaultPlans(): array
+    {
+        return self::PLANS;
+    }
+
     private static function cacheDir(): string
     {
         $dir = dirname(__DIR__, 2) . '/storage/cache';
@@ -88,10 +98,21 @@ class QuotaService
         return $dir;
     }
 
-    private static function monthFile(string $userId): string
+    private static function legacyMonthFile(string $userId): string
     {
         $ym = gmdate('Y-m');
         return self::usageDir() . '/' . $ym . '_' . hash('sha256', $userId) . '.cnt';
+    }
+
+    private static function monthStatsFile(string $userId): string
+    {
+        $ym = gmdate('Y-m');
+        return self::usageDir() . '/' . $ym . '_' . hash('sha256', $userId) . '.json';
+    }
+
+    private static function countsCacheFile(string $userId): string
+    {
+        return self::usageDir() . '/counts_' . hash('sha256', $userId) . '.json';
     }
 
     /**
@@ -235,50 +256,199 @@ class QuotaService
         }
     }
 
-    public static function getMonthlyPublicRequests(string $userId): int
+    /**
+     * Read monthly local request counters (0 MongoDB queries).
+     *
+     * @return array{public:int, private:int, total:int}
+     */
+    public static function getMonthlyRequests(string $userId): array
     {
-        $file = self::monthFile($userId);
-        if (!file_exists($file)) {
-            return 0;
+        $file = self::monthStatsFile($userId);
+        $public = 0;
+        $private = 0;
+
+        if (file_exists($file)) {
+            $data = json_decode((string)@file_get_contents($file), true);
+            if (is_array($data)) {
+                $public = max(0, (int)($data['public'] ?? 0));
+                $private = max(0, (int)($data['private'] ?? 0));
+                return ['public' => $public, 'private' => $private, 'total' => $public + $private];
+            }
         }
-        return (int)trim((string)@file_get_contents($file));
+
+        $legacy = self::legacyMonthFile($userId);
+        if (file_exists($legacy)) {
+            $public = max(0, (int)trim((string)@file_get_contents($legacy)));
+        }
+
+        return ['public' => $public, 'private' => $private, 'total' => $public + $private];
     }
 
-    public static function recordAndEnforcePublicRequest(string $userId, int $count = 1): void
+    public static function getMonthlyPublicRequests(string $userId): int
     {
-        $plan = self::getUserPlan($userId);
-        $limits = self::getPlanDefinition($plan);
-        $max = (int)$limits['public_req_month'];
+        return self::getMonthlyRequests($userId)['public'];
+    }
 
-        $file = self::monthFile($userId);
-        $fp = @fopen($file, 'c+');
-        if ($fp === false) {
-            return;
+    /**
+     * Atomically increment local monthly request counter (0 MongoDB writes).
+     * Non-blocking fallback protects PHP workers under heavy concurrency.
+     */
+    private static function incrementMonthlyCounter(
+        string $userId,
+        string $bucket,
+        int $count,
+        ?int $enforceLimit = null
+    ): bool {
+        if ($count <= 0) {
+            return true;
         }
 
-        $exceeded = false;
-        if (flock($fp, LOCK_EX)) {
-            $current = (int)trim((string)stream_get_contents($fp));
-            if (($current + $count) > $max) {
-                $exceeded = true;
+        $file = self::monthStatsFile($userId);
+        $isNew = !file_exists($file);
+        $fp = @fopen($file, 'c+');
+        if ($fp === false) {
+            // Never crash or block the request if local disk is unwritable
+            return true;
+        }
+
+        $allowed = true;
+        // Acquire lock safely (short non-blocking retry for private counters, blocking for enforced public quota)
+        $locked = false;
+        if ($enforceLimit !== null) {
+            $locked = flock($fp, LOCK_EX);
+        } else {
+            for ($i = 0; $i < 3; $i++) {
+                if (flock($fp, LOCK_EX | LOCK_NB)) {
+                    $locked = true;
+                    break;
+                }
+                usleep(2000);
+            }
+        }
+
+        if ($locked) {
+            rewind($fp);
+            $raw = (string)stream_get_contents($fp);
+            $data = json_decode($raw, true);
+            if (!is_array($data)) {
+                $legacyCount = 0;
+                $legacy = self::legacyMonthFile($userId);
+                if (file_exists($legacy)) {
+                    $legacyCount = max(0, (int)trim((string)@file_get_contents($legacy)));
+                }
+                $data = ['public' => $legacyCount, 'private' => 0];
+            }
+
+            $current = max(0, (int)($data[$bucket] ?? 0));
+            if ($enforceLimit !== null && ($current + $count) > $enforceLimit) {
+                $allowed = false;
             } else {
-                $next = $current + $count;
+                $data[$bucket] = $current + $count;
+                $data['updated_at'] = time();
                 ftruncate($fp, 0);
                 rewind($fp);
-                fwrite($fp, (string)$next);
+                fwrite($fp, json_encode($data));
                 fflush($fp);
             }
             flock($fp, LOCK_UN);
         }
         fclose($fp);
 
-        if ($exceeded) {
+        if ($isNew) {
+            @chmod($file, 0666);
+        }
+
+        return $allowed;
+    }
+
+    public static function recordAndEnforcePublicRequest(string $userId, int $count = 1, bool $enforce = true): void
+    {
+        $plan = self::getUserPlan($userId);
+        $limits = self::getPlanDefinition($plan);
+        $max = (int)$limits['public_req_month'];
+
+        $ok = self::incrementMonthlyCounter($userId, 'public', $count, $enforce ? $max : null);
+        if (!$ok) {
             Response::error(
                 "Monthly public API quota ({$max}) exceeded for plan '{$limits['label']}'. Please upgrade your plan.",
                 429,
                 ['code' => 'QUOTA_EXCEEDED', 'plan' => $plan]
             );
         }
+    }
+
+    /**
+     * Track authenticated JWT API requests locally (0 MongoDB calls, never blocks).
+     */
+    public static function recordPrivateRequest(string $userId, int $count = 1): void
+    {
+        self::incrementMonthlyCounter($userId, 'private', $count, null);
+    }
+
+    /**
+     * Get per-user resource counts with a 30s local cache to prevent MongoDB Atlas countDocuments() storms.
+     *
+     * @return array{documents:int, api_keys:int, schemas:int, webhooks:int, projects:int}
+     */
+    public static function getResourceCounts(string $userId, bool $forceRefresh = false): array
+    {
+        $file = self::countsCacheFile($userId);
+        if (!$forceRefresh && file_exists($file)) {
+            $mt = @filemtime($file);
+            if ($mt !== false && (time() - $mt) < self::COUNTS_CACHE_TTL) {
+                $cached = json_decode((string)@file_get_contents($file), true);
+                if (is_array($cached) && isset($cached['documents'])) {
+                    return [
+                        'documents' => max(0, (int)$cached['documents']),
+                        'api_keys'  => max(0, (int)($cached['api_keys'] ?? 0)),
+                        'schemas'   => max(0, (int)($cached['schemas'] ?? 0)),
+                        'webhooks'  => max(0, (int)($cached['webhooks'] ?? 0)),
+                        'projects'  => max(1, (int)($cached['projects'] ?? 1)),
+                    ];
+                }
+            }
+        }
+
+        $counts = [
+            'documents' => Database::documents()->countDocuments(['user_id' => $userId]),
+            'api_keys'  => Database::apiKeys()->countDocuments(['user_id' => $userId]),
+            'schemas'   => Database::schemas()->countDocuments(['user_id' => $userId]),
+            'webhooks'  => Database::webhooks()->countDocuments(['user_id' => $userId]),
+            'projects'  => Database::projects()->countDocuments(['user_id' => $userId]) + 1,
+        ];
+
+        @file_put_contents($file, json_encode($counts), LOCK_EX);
+        @chmod($file, 0666);
+        return $counts;
+    }
+
+    /**
+     * Adjust a cached resource count in-place after insert/delete (0 MongoDB queries).
+     */
+    public static function adjustResourceCount(string $userId, string $resource, int $delta): void
+    {
+        $file = self::countsCacheFile($userId);
+        if (!file_exists($file)) {
+            return;
+        }
+        $fp = @fopen($file, 'r+');
+        if ($fp === false) {
+            return;
+        }
+        if (flock($fp, LOCK_EX | LOCK_NB)) {
+            rewind($fp);
+            $data = json_decode((string)stream_get_contents($fp), true);
+            if (is_array($data) && isset($data[$resource])) {
+                $minVal = $resource === 'projects' ? 1 : 0;
+                $data[$resource] = max($minVal, (int)$data[$resource] + $delta);
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, json_encode($data));
+                fflush($fp);
+            }
+            flock($fp, LOCK_UN);
+        }
+        fclose($fp);
     }
 
     public static function enforceResourceQuota(string $userId, string $resource, int $adding = 1, ?string $role = null): void
@@ -290,14 +460,8 @@ class QuotaService
         $limits = self::getPlanDefinition($plan);
         $max = (int)($limits[$resource] ?? PHP_INT_MAX);
 
-        $current = match ($resource) {
-            'documents' => Database::documents()->countDocuments(['user_id' => $userId]),
-            'api_keys'  => Database::apiKeys()->countDocuments(['user_id' => $userId]),
-            'schemas'   => Database::schemas()->countDocuments(['user_id' => $userId]),
-            'webhooks'  => Database::webhooks()->countDocuments(['user_id' => $userId]),
-            'projects'  => Database::projects()->countDocuments(['user_id' => $userId]) + 1,
-            default     => 0,
-        };
+        $counts = self::getResourceCounts($userId);
+        $current = (int)($counts[$resource] ?? 0);
 
         if (($current + $adding) > $max) {
             Response::error(
@@ -312,14 +476,18 @@ class QuotaService
     {
         $plan = self::getUserPlan($userId, $role);
         $limits = self::getPlanDefinition($plan);
+        $counts = self::getResourceCounts($userId);
+        $reqs = self::getMonthlyRequests($userId);
 
         $usage = [
-            'documents'        => Database::documents()->countDocuments(['user_id' => $userId]),
-            'api_keys'         => Database::apiKeys()->countDocuments(['user_id' => $userId]),
-            'schemas'          => Database::schemas()->countDocuments(['user_id' => $userId]),
-            'webhooks'         => Database::webhooks()->countDocuments(['user_id' => $userId]),
-            'projects'         => Database::projects()->countDocuments(['user_id' => $userId]) + 1,
-            'public_req_month' => self::getMonthlyPublicRequests($userId),
+            'documents'         => $counts['documents'],
+            'api_keys'          => $counts['api_keys'],
+            'schemas'           => $counts['schemas'],
+            'webhooks'          => $counts['webhooks'],
+            'projects'          => $counts['projects'],
+            'public_req_month'  => $reqs['public'],
+            'private_req_month' => $reqs['private'],
+            'total_req_month'   => $reqs['total'],
         ];
 
         return [

@@ -385,6 +385,7 @@ if (str_starts_with($path, '/public/')) {
 
             try {
                 Database::documents()->insertOne($doc);
+                QuotaService::adjustResourceCount($apiKeyDoc['user_id'], 'documents', 1);
             } catch (Throwable $e) {
                 // still return pixel
             }
@@ -459,6 +460,7 @@ if (str_starts_with($path, '/public/')) {
             }
 
             $res = Database::documents()->insertMany($docsToInsert);
+            QuotaService::adjustResourceCount($apiKeyDoc['user_id'], 'documents', $res->getInsertedCount());
             if (isset($_GET['beacon']) || ($body['beacon'] ?? false)) {
                 SecurityHeaders::apply(false);
                 http_response_code(204);
@@ -600,6 +602,7 @@ if (str_starts_with($path, '/public/')) {
 
             $result = Database::documents()->insertOne($doc);
             $insertedId = (string)$result->getInsertedId();
+            QuotaService::adjustResourceCount($apiKeyDoc['user_id'], 'documents', 1);
 
             WebhookService::dispatchDocumentEvent(
                 $apiKeyDoc['user_id'],
@@ -662,12 +665,14 @@ try {
     if ($path === '/projects') {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         if ($method === 'GET')  ProjectController::list($user);
         if ($method === 'POST') ProjectController::create($user, InputSanitizer::readJsonBody(16384));
     }
     if ($method === 'DELETE' && preg_match('#^/projects/([a-z0-9][a-z0-9_-]{0,31})$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         ProjectController::delete($user, $m[1]);
     }
 
@@ -697,12 +702,14 @@ try {
     if ($path === '/schemas') {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         if ($method === 'GET')  SchemaController::list($user);
         if ($method === 'POST') SchemaController::create($user, InputSanitizer::readJsonBody(131072));
     }
     if (preg_match('#^/schemas/([a-zA-Z][a-zA-Z0-9_-]{0,63})$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         $name = $m[1];
         if ($method === 'GET')    SchemaController::get($user, $name);
         if ($method === 'PUT' || $method === 'PATCH') SchemaController::update($user, $name, InputSanitizer::readJsonBody(131072));
@@ -713,11 +720,13 @@ try {
     if ($method === 'POST' && preg_match('#^/data/([a-zA-Z][a-zA-Z0-9_-]{0,63})/bulk-delete$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         DataController::bulkDelete($user, $m[1], InputSanitizer::readJsonBody(65536));
     }
     if ($method === 'POST' && preg_match('#^/data/([a-zA-Z][a-zA-Z0-9_-]{0,63})/bulk-import$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 30, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         DataController::bulkImport($user, $m[1], InputSanitizer::readJsonBody(262144));
     }
 
@@ -725,6 +734,7 @@ try {
     if (preg_match('#^/data/([a-zA-Z][a-zA-Z0-9_-]{0,63})$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         $schema = $m[1];
         if ($method === 'GET')  DataController::list($user, $schema);
         if ($method === 'POST') DataController::create($user, $schema, InputSanitizer::readJsonBody(262144));
@@ -732,6 +742,7 @@ try {
     if (preg_match('#^/data/([a-zA-Z][a-zA-Z0-9_-]{0,63})/([a-f0-9]{24})$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         $schema = $m[1];
         $id = $m[2];
         if ($method === 'GET')    DataController::get($user, $schema, $id);
@@ -744,17 +755,20 @@ try {
     if ($path === '/api-keys') {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         if ($method === 'GET')  ApiKeyController::list($user);
         if ($method === 'POST') ApiKeyController::create($user, InputSanitizer::readJsonBody(32768));
     }
     if (preg_match('#^/api-keys/([a-f0-9]{24})/rotate$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 30, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         if ($method === 'POST') ApiKeyController::rotate($user, $m[1]);
     }
     if (preg_match('#^/api-keys/([a-f0-9]{24})$#', $path, $m)) {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         $id = $m[1];
         if ($method === 'GET')    ApiKeyController::get($user, $id);
         if ($method === 'PUT' || $method === 'PATCH') ApiKeyController::update($user, $id, InputSanitizer::readJsonBody(32768));
@@ -765,6 +779,7 @@ try {
     if ($path === '/webhooks') {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 120, 60, $clientIp);
+        QuotaService::recordPrivateRequest($user['sub'], 1);
         if ($method === 'GET')  WebhookController::list($user);
         if ($method === 'POST') WebhookController::create($user, InputSanitizer::readJsonBody(32768));
     }

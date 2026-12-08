@@ -37,9 +37,9 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=3.5" />
-  <script src="../i18n.js?v=3.5"></script>
-  <script src="./app.js?v=3.5"></script>
+  <link rel="stylesheet" href="./styles.css?v=3.6" />
+  <script src="../i18n.js?v=3.6"></script>
+  <script src="./app.js?v=3.6"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="h-full overflow-x-hidden bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white" x-data="app()" x-cloak>
@@ -553,6 +553,16 @@
                       </div>
                     </div>
                   </template>
+                  <div class="pt-2 mt-1 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-2 gap-2 text-[11px]">
+                    <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 px-2.5 py-1.5 flex items-center justify-between">
+                      <span class="text-slate-500">Private API / mo</span>
+                      <span class="font-mono font-semibold text-slate-700 dark:text-slate-200" x-text="(summary.quota?.usage?.private_req_month ?? 0).toLocaleString()"></span>
+                    </div>
+                    <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 px-2.5 py-1.5 flex items-center justify-between">
+                      <span class="text-slate-500">Total / mo</span>
+                      <span class="font-mono font-semibold text-brand-600 dark:text-brand-400" x-text="(summary.quota?.usage?.total_req_month ?? 0).toLocaleString()"></span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
