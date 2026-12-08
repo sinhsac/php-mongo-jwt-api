@@ -1312,7 +1312,7 @@ function app() {
 
     openEmbedModal(k) {
       this.embedKey = k;
-      this.embedTab = (k.scopes || ['collect']).includes('collect') ? 'beacon' : 'read';
+      this.embedTab = 'sdk';
       this.embedModal = true;
     },
 
@@ -1320,6 +1320,38 @@ function app() {
       const keyPlaceholder = this.embedKey ? this.embedKey.key : 'ak_your_full_key';
       const schemaName = (this.embedKey?.allowed_schemas && this.embedKey.allowed_schemas[0]) || 'pageviews';
       const domainSample = (this.embedKey?.allowed_domains && this.embedKey.allowed_domains[0]) || 'example.com';
+
+      if (this.embedTab === 'sdk') {
+        const scopes = this.embedKey?.scopes || ['collect'];
+        const lines = [
+          `// 1. Cài đặt SDK chính thức (0 dependency):`,
+          `// npm install github:sinhsac/dynamic-api-sdk`,
+          `import { createDynamicApiClient } from '@sinhsac/dynamic-api-sdk';`,
+          ``,
+          `const api = createDynamicApiClient({`,
+          `  baseUrl: '${this.originBase}',`,
+          `  apiKey: '${keyPlaceholder}', // Thay bằng full API Key của bạn`,
+          `  projectId: '${this.activeProject || 'default'}',`,
+          `});`,
+          ``,
+        ];
+        if (scopes.includes('collect')) {
+          lines.push(
+            `// Tự động đo pageview SPA hoặc gửi sự kiện bằng sendBeacon:`,
+            `api.public.autoPageviews({ schema: '${schemaName}' });`,
+            `await api.track('${schemaName}', { path: location.pathname, title: document.title }, { beacon: true });`
+          );
+        }
+        if (scopes.includes('read')) {
+          lines.push(
+            ``,
+            `// Đọc dữ liệu công khai (Headless CMS):`,
+            `const { data, total } = await api.cms.list('${schemaName}', { limit: 20, order: 'desc' });`,
+            `console.log('Loaded', total, data);`
+          );
+        }
+        return lines.join('\n');
+      }
 
       if (this.embedTab === 'beacon') {
         return `<script>

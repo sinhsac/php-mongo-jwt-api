@@ -6,6 +6,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](https://hotrogiaiphapso.info/docs)
+[![Official SDK](https://img.shields.io/badge/Official%20SDK-TypeScript%20%2F%20JS-3178C6?logo=typescript&logoColor=white)](https://github.com/sinhsac/dynamic-api-sdk)
 
 A lightweight, production-hardened **Dynamic REST API Platform & Backend-as-a-Service (BaaS)** built with **PHP 8.1+** and **MongoDB Atlas**. Spin up dynamic CRUD collections in seconds, enforce optional JSON schemas, issue domain-whitelisted Public API Keys for CORS-safe analytics & headless CMS, publish hosted forms, send Telegram/Webhook alerts, and manage everything from a modern mobile-friendly Dashboard UI.
 
@@ -22,6 +23,7 @@ Don't want to set up PHP, Apache, or MongoDB Atlas yourself? **Use our official 
 | **Interactive API Docs (Scalar / OpenAPI 3.0)** | [https://hotrogiaiphapso.info/docs](https://hotrogiaiphapso.info/docs) |
 | **Raw OpenAPI 3.0 YAML** | [https://hotrogiaiphapso.info/openapi.yaml](https://hotrogiaiphapso.info/openapi.yaml) |
 | **Live Health & Plans API** | [https://hotrogiaiphapso.info/health](https://hotrogiaiphapso.info/health) · [https://hotrogiaiphapso.info/plans](https://hotrogiaiphapso.info/plans) |
+| **Official TypeScript / JS SDK** | [sinhsac/dynamic-api-sdk](https://github.com/sinhsac/dynamic-api-sdk) (`npm install github:sinhsac/dynamic-api-sdk`) |
 
 ### What's Included in the Free Forever Plan (`$0 / month`)
 

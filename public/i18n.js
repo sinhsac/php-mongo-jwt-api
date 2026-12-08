@@ -42,6 +42,7 @@
       // Landing Navbar & Hero
       nav_features: 'Tính năng',
       nav_security: 'Khiên bảo mật',
+      nav_sdk: 'SDK',
       nav_pricing: 'Bảng giá',
       nav_faq: 'FAQ',
       nav_quickstart: 'Tích hợp',
@@ -94,6 +95,17 @@
       s4_desc: 'Xác minh JWT thu hồi tức thì, API Key SHA-256, Domain Whitelist & hạn mức gói.',
       s5_title: 'Sanitized MongoDB',
       s5_desc: 'Loại bỏ toàn bộ toán tử $ độc hại, kiểm tra JSON Schema và cô lập theo Project.',
+
+      // Landing SDK
+      sdk_eyebrow: 'Official TypeScript / JavaScript SDK',
+      sdk_title: 'Tích hợp vào dự án khác chỉ với 3 dòng mã',
+      sdk_sub: 'Gói SDK chính thức @sinhsac/dynamic-api-sdk (0 dependency) hỗ trợ Browser, React/Next.js, Vue và Node.js 18+ với đầy đủ Analytics, Headless CMS, Dynamic CRUD và tự động Retry.',
+      sdk_b1: '0 dependency — chạy trên Browser, Node.js, Deno & Bun',
+      sdk_b2: 'Hỗ trợ ESM, CJS, TypeScript (.d.ts) & Browser CDN',
+      sdk_b3: 'Tự động gom batch EventQueue, sendBeacon & SPA Pageviews',
+      sdk_b4: 'Đóng gói & phát hành tự động qua GitHub Actions Releases',
+      sdk_btn_repo: 'Xem mã nguồn SDK trên GitHub',
+      sdk_btn_release: 'Tải gói Release (.tgz / CDN)',
 
       // Landing Pricing
       price_eyebrow: 'Bảng giá & Gói dịch vụ',
@@ -340,6 +352,7 @@
       // Landing Navbar & Hero
       nav_features: 'Features',
       nav_security: 'Security Shield',
+      nav_sdk: 'SDK',
       nav_pricing: 'Pricing',
       nav_faq: 'FAQ',
       nav_quickstart: 'Quickstart',
@@ -392,6 +405,17 @@
       s4_desc: 'Instant JWT revocation, SHA-256 hashed API Keys, exact-origin CORS & plan quotas.',
       s5_title: 'Sanitized MongoDB',
       s5_desc: 'Strips dangerous $ NoSQL operators, validates JSON Schema, and isolates data per Project.',
+
+      // Landing SDK
+      sdk_eyebrow: 'Official TypeScript / JavaScript SDK',
+      sdk_title: 'Integrate into any project in 3 lines of code',
+      sdk_sub: 'Official zero-dependency @sinhsac/dynamic-api-sdk for Browser, React/Next.js, Vue, and Node.js 18+ with Analytics, Headless CMS, fluent Dynamic CRUD, and automatic retries.',
+      sdk_b1: 'Zero dependencies — works in Browser, Node.js, Deno & Bun',
+      sdk_b2: 'Ships ESM, CJS, full TypeScript (.d.ts) & Browser CDN bundle',
+      sdk_b3: 'Built-in sendBeacon, buffered EventQueue & SPA auto-pageviews',
+      sdk_b4: 'Automated CI build & package publishing via GitHub Actions',
+      sdk_btn_repo: 'View SDK on GitHub',
+      sdk_btn_release: 'Download Release (.tgz / CDN)',
 
       // Landing Pricing
       price_eyebrow: 'Plans & Pricing',
