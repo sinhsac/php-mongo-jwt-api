@@ -144,7 +144,7 @@ class ApiKeyController
 
     public static function list(array $user): void
     {
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(['user_id' => $user['sub']], ProjectController::projectFilter($projectId));
         $cursor = Database::apiKeys()->find(
             $filter,
@@ -165,7 +165,7 @@ class ApiKeyController
         }
 
         QuotaService::enforceResourceQuota($user['sub'], 'api_keys', 1, $user['role'] ?? null);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
 
         $domains = self::validateDomains($body['allowed_domains'] ?? []);
         $schemas = self::validateSchemas($body['allowed_schemas'] ?? null);
@@ -369,7 +369,7 @@ class ApiKeyController
         ]);
 
         if (!$doc) {
-            @file_put_contents($cacheFile, json_encode(['_miss' => true]), LOCK_EX);
+            // Do NOT cache invalid/missing keys to disk (prevents Inode/Disk DoS from random invalid keys)
             return null;
         }
 
@@ -387,7 +387,22 @@ class ApiKeyController
         ];
 
         @file_put_contents($cacheFile, json_encode($normalized), LOCK_EX);
+        if (mt_rand(1, 200) === 1) {
+            self::gcCache();
+        }
         return $normalized;
+    }
+
+    private static function gcCache(): void
+    {
+        $files = @glob(self::cacheDir() . '/*.json') ?: [];
+        $cutoff = time() - 3600;
+        foreach ($files as $f) {
+            $mt = @filemtime($f);
+            if ($mt !== false && $mt < $cutoff) {
+                @unlink($f);
+            }
+        }
     }
 
     public static function touchLastUsed(string $keyId, string $keyHash): void
@@ -432,38 +447,50 @@ class ApiKeyController
             return false;
         }
 
-        $checkHosts = [];
-        if ($origin) {
+        // Strict Origin precedence: if Origin header is sent by browser, ONLY evaluate Origin
+        // (prevents bypassing a disallowed Origin by attaching an arbitrary Referer).
+        $targetHost = null;
+        if ($origin !== null && trim($origin) !== '') {
+            $parsedScheme = strtolower((string)(parse_url($origin, PHP_URL_SCHEME) ?? ''));
             $host = parse_url($origin, PHP_URL_HOST);
-            if ($host) $checkHosts[] = strtolower($host);
-        }
-        if ($referer) {
+            if (!in_array($parsedScheme, ['http', 'https'], true) || !$host) {
+                return false;
+            }
+            $targetHost = strtolower($host);
+        } elseif ($referer !== null && trim($referer) !== '') {
+            $parsedScheme = strtolower((string)(parse_url($referer, PHP_URL_SCHEME) ?? ''));
             $host = parse_url($referer, PHP_URL_HOST);
-            if ($host) $checkHosts[] = strtolower($host);
+            if (in_array($parsedScheme, ['http', 'https'], true) && $host) {
+                $targetHost = strtolower($host);
+            }
         }
 
-        if (empty($checkHosts) && in_array('*', $allowed, true)) {
-            return true;
+        if ($targetHost === null) {
+            return in_array('*', $allowed, true);
         }
 
-        foreach ($checkHosts as $host) {
-            foreach ($allowed as $rule) {
-                $rule = strtolower(trim((string)$rule));
-                if (str_starts_with($rule, 'http')) {
-                    $ruleHost = parse_url($rule, PHP_URL_HOST);
-                    if ($ruleHost && $ruleHost === $host) return true;
-                    continue;
-                }
-                if (str_starts_with($rule, '*.')) {
-                    $suffix = substr($rule, 1);
-                    if (str_ends_with($host, $suffix) || $host === substr($rule, 2)) {
-                        return true;
-                    }
-                    continue;
-                }
-                if ($rule === $host || $rule === '*') {
+        foreach ($allowed as $rule) {
+            $rule = strtolower(trim((string)$rule));
+            if ($rule === '*') {
+                return true;
+            }
+            if (str_starts_with($rule, 'http://') || str_starts_with($rule, 'https://')) {
+                $ruleHost = parse_url($rule, PHP_URL_HOST);
+                if ($ruleHost && strtolower($ruleHost) === $targetHost) {
                     return true;
                 }
+                continue;
+            }
+            if (str_starts_with($rule, '*.')) {
+                $baseDomain = substr($rule, 2);
+                $suffix = '.' . $baseDomain;
+                if ($baseDomain !== '' && ($targetHost === $baseDomain || str_ends_with($targetHost, $suffix))) {
+                    return true;
+                }
+                continue;
+            }
+            if ($rule === $targetHost) {
+                return true;
             }
         }
 

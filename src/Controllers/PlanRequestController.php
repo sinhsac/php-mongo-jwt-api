@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Config;
 use App\Database;
 use App\Response;
+use App\Security\RateLimiter;
 use App\Services\EmailTemplateService;
 use App\Services\QuotaService;
 use MongoDB\BSON\ObjectId;
@@ -62,11 +63,12 @@ class PlanRequestController
             ? (string)$body['billing_cycle']
             : 'monthly';
 
+        $uDoc = Database::users()->findOne(['_id' => new ObjectId($user['sub'])], ['projection' => ['email' => 1]]);
+        $accountEmail = strtolower(trim((string)($uDoc['email'] ?? '')));
+
         $email = strtolower(trim((string)($body['contact_email'] ?? '')));
         if ($email === '') {
-            // Try user's profile email
-            $uDoc = Database::users()->findOne(['_id' => new ObjectId($user['sub'])], ['projection' => ['email' => 1]]);
-            $email = (string)($uDoc['email'] ?? '');
+            $email = $accountEmail;
         }
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             Response::error('Invalid contact_email address', 400);
@@ -107,25 +109,29 @@ class PlanRequestController
         $res = Database::planRequests()->insertOne($doc);
         $doc['_id'] = $res->getInsertedId();
 
-        // Send confirmation email via SMTP if configured & recipient email available
+        // Send confirmation email ONLY to the user's own registered email (prevents third-party email bombing)
+        // and enforce a strict per-user auto-email throttle (max 2/hour).
         $mailSent = false;
-        if ($email !== '') {
-            $planDef = QuotaService::getPlanDefinition($requested);
-            $priceStr = $lang === 'en'
-                ? ('$' . (int)$planDef['price_usd'] . '/mo')
-                : (number_format((int)$planDef['price_vnd'], 0, ',', '.') . 'đ/tháng');
-            $cycleLbl = $lang === 'en'
-                ? ($billing === 'yearly' ? 'Yearly' : 'Monthly')
-                : ($billing === 'yearly' ? 'Theo năm' : 'Theo tháng');
+        if ($email !== '' && $accountEmail !== '' && strcasecmp($email, $accountEmail) === 0) {
+            $userMailRl = RateLimiter::hit('user_auto_mail', $user['sub'], 2, 3600);
+            if ($userMailRl['allowed']) {
+                $planDef = QuotaService::getPlanDefinition($requested);
+                $priceStr = $lang === 'en'
+                    ? ('$' . (int)$planDef['price_usd'] . '/mo')
+                    : (number_format((int)$planDef['price_vnd'], 0, ',', '.') . 'đ/tháng');
+                $cycleLbl = $lang === 'en'
+                    ? ($billing === 'yearly' ? 'Yearly' : 'Monthly')
+                    : ($billing === 'yearly' ? 'Theo năm' : 'Theo tháng');
 
-            $mailRes = EmailTemplateService::sendTemplate('plan_request_received', $email, [
-                'username'      => $doc['username'],
-                'plan_name'     => (string)$planDef['label'],
-                'billing_cycle' => $cycleLbl,
-                'price'         => $priceStr,
-                'request_id'    => strtoupper(substr((string)$doc['_id'], -8)),
-            ], $lang);
-            $mailSent = !empty($mailRes['success']);
+                $mailRes = EmailTemplateService::sendTemplate('plan_request_received', $email, [
+                    'username'      => $doc['username'],
+                    'plan_name'     => (string)$planDef['label'],
+                    'billing_cycle' => $cycleLbl,
+                    'price'         => $priceStr,
+                    'request_id'    => strtoupper(substr((string)$doc['_id'], -8)),
+                ], $lang);
+                $mailSent = !empty($mailRes['success']);
+            }
         }
 
         Response::json([
@@ -219,10 +225,7 @@ class PlanRequestController
             $toEmail = (string)($reqDoc['contact_email'] ?? '');
             if ($sendEmail && filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
                 $planDef = QuotaService::getPlanDefinition($newPlan);
-                $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-                $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-                $base = Config::get('base_path', '');
-                $dashUrl = "{$scheme}://{$host}{$base}/dashboard/";
+                $dashUrl = Config::appUrl() . '/dashboard/';
                 $lang = (string)($reqDoc['lang'] ?? 'vi');
 
                 $mailRes = EmailTemplateService::sendTemplate('plan_approved', $toEmail, [

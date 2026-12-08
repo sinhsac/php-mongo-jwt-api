@@ -16,17 +16,7 @@ class SeoService
 {
     public static function baseUrl(): string
     {
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
-            || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
-
-        $scheme = $isHttps ? 'https' : 'http';
-        $rawHost = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
-        // Strip any unexpected characters from Host header
-        $host = preg_replace('/[^a-zA-Z0-9\.\-:\[\]]/', '', $rawHost) ?: 'localhost';
-        $basePath = rtrim((string)Config::get('base_path', ''), '/');
-
-        return "{$scheme}://{$host}{$basePath}";
+        return Config::appUrl();
     }
 
     public static function detectLang(): string

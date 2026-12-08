@@ -53,10 +53,7 @@ class MailController
             Response::error('Valid recipient email address is required', 400);
         }
 
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $base = \App\Config::get('base_path', '');
-        $dashUrl = "{$scheme}://{$host}{$base}/dashboard/";
+        $dashUrl = \App\Config::appUrl() . '/dashboard/';
 
         $sampleVars = [
             'username'         => $user['username'] ?? 'Admin',

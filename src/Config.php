@@ -54,6 +54,12 @@ class Config
             'trusted_proxies' => [],
             // Allowed origins for private JWT endpoints (empty = same-origin / non-browser clients allowed; ['*'] = allow all)
             'cors_origins'    => [],
+            // Optional canonical public base URL (e.g. 'https://hotrogiaiphapso.info') to prevent Host Header Injection
+            'app_url'         => '',
+            // Optional allowlist of valid Host headers (e.g. ['hotrogiaiphapso.info'])
+            'allowed_hosts'   => [],
+            // Set true only if using a local MTA (127.0.0.1) for SMTP
+            'allow_local_smtp' => false,
         ], $cfg);
 
         // Normalize
@@ -72,5 +78,38 @@ class Config
     public static function get(string $key, mixed $default = null): mixed
     {
         return self::$config[$key] ?? $default;
+    }
+
+    /**
+     * Resolve safe canonical application base URL (prevents Host Header Injection in emails, canonicals & sitemaps).
+     */
+    public static function appUrl(): string
+    {
+        $configured = rtrim(trim((string)(self::$config['app_url'] ?? '')), '/');
+        if ($configured !== '' && filter_var($configured, FILTER_VALIDATE_URL)) {
+            return $configured;
+        }
+
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+            || ((int)($_SERVER['SERVER_PORT'] ?? 80) === 443);
+        $scheme = $isHttps ? 'https' : 'http';
+
+        $serverName = strtolower(trim((string)($_SERVER['SERVER_NAME'] ?? '')));
+        $rawHost = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? $serverName ?: 'localhost')));
+        $hostOnly = preg_replace('/:\d+$/', '', $rawHost) ?? '';
+
+        $allowedHosts = self::$config['allowed_hosts'] ?? [];
+        if (is_array($allowedHosts) && !empty($allowedHosts)) {
+            $normalizedAllowed = array_map(static fn($h) => strtolower(trim((string)$h)), $allowedHosts);
+            if (!in_array($hostOnly, $normalizedAllowed, true) && !in_array($rawHost, $normalizedAllowed, true)) {
+                $rawHost = $normalizedAllowed[0];
+            }
+        } elseif (!preg_match('/^[a-z0-9][a-z0-9.\-]{0,252}(?::\d{1,5})?$/', $rawHost)) {
+            $rawHost = preg_match('/^[a-z0-9][a-z0-9.\-]{0,252}$/', $serverName) ? $serverName : 'localhost';
+        }
+
+        $basePath = rtrim((string)(self::$config['base_path'] ?? ''), '/');
+        return "{$scheme}://{$rawHost}{$basePath}";
     }
 }

@@ -21,7 +21,7 @@ class AnalyticsController
         $startTs = strtotime(gmdate('Y-m-d 00:00:00') . ' -' . ($days - 1) . ' days');
         $startUtc = new UTCDateTime($startTs * 1000);
 
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $match = ['created_at' => ['$gte' => $startUtc]];
         if (!$isGlobal) {
             $match = array_merge($match, ['user_id' => $user['sub']], ProjectController::projectFilter($projectId));

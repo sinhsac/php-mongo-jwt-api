@@ -17,10 +17,60 @@ class ProjectController
 {
     public const DEFAULT_PROJECT = 'default';
 
+    private const CACHE_TTL = 30;
+
+    private static function cacheFile(string $userId): string
+    {
+        $dir = dirname(__DIR__, 2) . '/storage/cache/projects';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        return $dir . '/' . hash('sha256', $userId) . '.json';
+    }
+
+    public static function invalidateUserProjectsCache(string $userId): void
+    {
+        $f = self::cacheFile($userId);
+        if (file_exists($f)) {
+            @unlink($f);
+        }
+    }
+
+    private static function getUserProjectSlugs(string $userId): array
+    {
+        $file = self::cacheFile($userId);
+        if (file_exists($file)) {
+            $mt = @filemtime($file);
+            if ($mt !== false && (time() - $mt) < self::CACHE_TTL) {
+                $cached = json_decode((string)@file_get_contents($file), true);
+                if (is_array($cached)) {
+                    return $cached;
+                }
+            }
+        }
+
+        $slugs = [self::DEFAULT_PROJECT];
+        try {
+            $cursor = Database::projects()->find(['user_id' => $userId], ['projection' => ['slug' => 1]]);
+            foreach ($cursor as $doc) {
+                if (!empty($doc['slug'])) {
+                    $slugs[] = (string)$doc['slug'];
+                }
+            }
+        } catch (\Throwable $e) {
+            // fail gracefully to default
+        }
+
+        @file_put_contents($file, json_encode($slugs), LOCK_EX);
+        return $slugs;
+    }
+
     /**
      * Resolve active project slug from request header or query parameter.
+     * When $userId is supplied, verifies the slug actually exists in the user's projects
+     * (prevents phantom workspace quota bypass via arbitrary X-Project-Id values).
      */
-    public static function resolveProjectId(): string
+    public static function resolveProjectId(?string $userId = null): string
     {
         $raw = $_SERVER['HTTP_X_PROJECT_ID'] ?? $_GET['project'] ?? self::DEFAULT_PROJECT;
         $slug = strtolower(trim((string)$raw));
@@ -29,6 +79,12 @@ class ProjectController
         }
         if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,31}$/', $slug)) {
             return self::DEFAULT_PROJECT;
+        }
+        if ($userId !== null) {
+            $allowed = self::getUserProjectSlugs($userId);
+            if (!in_array($slug, $allowed, true)) {
+                Response::error("Project workspace '{$slug}' does not exist. Create it via POST /projects first.", 404);
+            }
         }
         return $slug;
     }
@@ -121,6 +177,8 @@ class ProjectController
         ];
 
         $res = Database::projects()->insertOne($doc);
+        self::invalidateUserProjectsCache($user['sub']);
+        QuotaService::adjustResourceCount($user['sub'], 'projects', 1);
 
         Response::json([
             'message' => 'Project created',
@@ -152,6 +210,8 @@ class ProjectController
         Database::schemas()->deleteMany(['user_id' => $user['sub'], 'project_id' => $slug]);
         Database::documents()->deleteMany(['user_id' => $user['sub'], 'project_id' => $slug]);
         Database::webhooks()->deleteMany(['user_id' => $user['sub'], 'project_id' => $slug]);
+        self::invalidateUserProjectsCache($user['sub']);
+        QuotaService::adjustResourceCount($user['sub'], 'projects', -1);
 
         Response::json(['message' => 'Project and its resources deleted']);
     }

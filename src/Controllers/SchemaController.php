@@ -41,7 +41,7 @@ class SchemaController
 
     public static function list(array $user): void
     {
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(['user_id' => $user['sub']], ProjectController::projectFilter($projectId));
 
         $cursor = Database::schemas()->find($filter, ['sort' => ['name' => 1]]);
@@ -56,7 +56,7 @@ class SchemaController
     {
         QuotaService::enforceResourceQuota($user['sub'], 'schemas', 1, $user['role'] ?? null);
 
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $name = trim((string)($body['name'] ?? ''));
         self::validateName($name);
 
@@ -112,7 +112,7 @@ class SchemaController
     public static function get(array $user, string $name): void
     {
         self::validateName($name);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(['user_id' => $user['sub'], 'name' => $name], ProjectController::projectFilter($projectId));
 
         $doc = Database::schemas()->findOne($filter);
@@ -125,7 +125,7 @@ class SchemaController
     public static function update(array $user, string $name, array $body): void
     {
         self::validateName($name);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(['user_id' => $user['sub'], 'name' => $name], ProjectController::projectFilter($projectId));
 
         $existing = Database::schemas()->findOne($filter);
@@ -182,7 +182,7 @@ class SchemaController
     public static function delete(array $user, string $name): void
     {
         self::validateName($name);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(['user_id' => $user['sub'], 'name' => $name], ProjectController::projectFilter($projectId));
 
         $result = Database::schemas()->deleteOne($filter);

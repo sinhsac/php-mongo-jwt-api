@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Database;
 use App\Response;
+use App\Services\MailerService;
 use App\Services\QuotaService;
 use App\Services\WebhookService;
 use MongoDB\BSON\ObjectId;
@@ -31,12 +32,12 @@ class WebhookController
         ];
 
         if ($type === 'telegram') {
-            $tok = (string)($doc['telegram_bot_token'] ?? '');
+            $tok = WebhookService::resolveTelegramToken($doc);
             $out['telegram_chat_id'] = (string)($doc['telegram_chat_id'] ?? '');
             $out['telegram_bot_masked'] = $tok !== '' ? (substr($tok, 0, 8) . '••••' . substr($tok, -4)) : '';
         } else {
             $out['url'] = (string)($doc['url'] ?? '');
-            $sec = (string)($doc['secret'] ?? '');
+            $sec = WebhookService::resolveSecret($doc);
             $out['secret'] = $rawSecretOnce ?? ($sec !== '' ? ('whsec_' . substr($sec, 0, 6) . '••••') : '');
         }
 
@@ -65,7 +66,7 @@ class WebhookController
 
     public static function list(array $user): void
     {
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(['user_id' => $user['sub']], ProjectController::projectFilter($projectId));
         $cursor = Database::webhooks()->find(
             $filter,
@@ -86,7 +87,7 @@ class WebhookController
         }
 
         QuotaService::enforceResourceQuota($user['sub'], 'webhooks', 1, $user['role'] ?? null);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
 
         $type = in_array($body['type'] ?? 'http', ['http', 'telegram'], true) ? (string)$body['type'] : 'http';
         $schemas = self::validateSchemas($body['schemas'] ?? null);
@@ -113,8 +114,8 @@ class WebhookController
             if (!preg_match('/^-?\d{4,20}$/', $chatId)) {
                 Response::error('Invalid Telegram Chat ID (numeric ID, e.g. -1001234567890 or 123456789)', 400);
             }
-            $doc['telegram_bot_token'] = $botToken;
-            $doc['telegram_chat_id']   = $chatId;
+            $doc['telegram_bot_token_enc'] = MailerService::encryptSecret($botToken);
+            $doc['telegram_chat_id']       = $chatId;
         } else {
             $url = trim((string)($body['url'] ?? ''));
             $err = WebhookService::validatePublicUrl($url);
@@ -123,11 +124,12 @@ class WebhookController
             }
             $rawSecret = bin2hex(random_bytes(20));
             $doc['url'] = $url;
-            $doc['secret'] = $rawSecret;
+            $doc['secret_enc'] = MailerService::encryptSecret($rawSecret);
         }
 
         $res = Database::webhooks()->insertOne($doc);
         $doc['_id'] = $res->getInsertedId();
+        QuotaService::adjustResourceCount($user['sub'], 'webhooks', 1);
 
         Response::json([
             'message' => 'Webhook created',
@@ -179,7 +181,8 @@ class WebhookController
                 if (!preg_match('/^\d{6,15}:[A-Za-z0-9_\-]{20,64}$/', $botToken)) {
                     Response::error('Invalid Telegram Bot Token format', 400);
                 }
-                $update['telegram_bot_token'] = $botToken;
+                $update['telegram_bot_token_enc'] = MailerService::encryptSecret($botToken);
+                $update['telegram_bot_token'] = null;
             }
             if (array_key_exists('telegram_chat_id', $body)) {
                 $chatId = trim((string)$body['telegram_chat_id']);
@@ -211,6 +214,7 @@ class WebhookController
         if ($res->getDeletedCount() === 0) {
             Response::error('Webhook not found', 404);
         }
+        QuotaService::adjustResourceCount($user['sub'], 'webhooks', -1);
         Response::json(['message' => 'Webhook deleted']);
     }
 

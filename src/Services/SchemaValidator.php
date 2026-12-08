@@ -60,7 +60,7 @@ class SchemaValidator
         );
 
         if (!$doc) {
-            @file_put_contents($file, json_encode(['_none' => true]), LOCK_EX);
+            // Do NOT create cache files for nonexistent schemas (prevents Inode/Disk DoS)
             return null;
         }
 
@@ -70,7 +70,22 @@ class SchemaValidator
             'ttl_days'           => max(0, (int)($doc['ttl_days'] ?? 0)),
         ];
         @file_put_contents($file, json_encode($def), LOCK_EX);
+        if (mt_rand(1, 200) === 1) {
+            self::gcCache();
+        }
         return $def;
+    }
+
+    private static function gcCache(): void
+    {
+        $files = @glob(self::cacheDir() . '/*.json') ?: [];
+        $cutoff = time() - 3600;
+        foreach ($files as $f) {
+            $mt = @filemtime($f);
+            if ($mt !== false && $mt < $cutoff) {
+                @unlink($f);
+            }
+        }
     }
 
     /**

@@ -37,9 +37,9 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=3.6" />
-  <script src="../i18n.js?v=3.6"></script>
-  <script src="./app.js?v=3.6"></script>
+  <link rel="stylesheet" href="./styles.css?v=3.7" />
+  <script src="../i18n.js?v=3.7"></script>
+  <script src="./app.js?v=3.7"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="h-full overflow-x-hidden bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white" x-data="app()" x-cloak>
@@ -1548,7 +1548,7 @@
               </div>
               <div class="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50">
                 <div class="bg-brand-600 text-white px-4 py-3 text-sm font-bold" x-text="mailConfig.brand_name || 'Dynamic API Platform'"></div>
-                <div class="p-4 bg-white text-slate-700 text-xs leading-relaxed space-y-2" x-html="renderTemplatePreview()"></div>
+                <iframe sandbox="" title="Email Template Preview" class="w-full h-72 bg-white border-0 block" :srcdoc="renderTemplatePreviewDocument()"></iframe>
                 <div class="px-4 py-2.5 bg-slate-100 text-[10px] text-slate-500 border-t border-slate-200">
                   Email giao dịch tự động &bull; Đính kèm bản Plain-Text chống spam
                 </div>

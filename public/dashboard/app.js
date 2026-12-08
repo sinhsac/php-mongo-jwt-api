@@ -722,6 +722,11 @@ function app() {
       return raw.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, k) => sample[k] ?? '');
     },
 
+    renderTemplatePreviewDocument() {
+      const inner = this.renderTemplatePreview();
+      return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.6;color:#334155;background:#fff}a{color:#4f46e5}</style></head><body>${inner}</body></html>`;
+    },
+
     async loadMailLogs() {
       try {
         const res = await this.api('/admin/mail/logs?limit=40');
@@ -1894,7 +1899,12 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
         mime = 'text/csv;charset=utf-8';
         ext = 'csv';
         const headers = ['id', 'schema', 'source', 'created_at', 'data'];
-        const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+        const esc = (v) => {
+          let s = String(v ?? '');
+          // Neutralize CSV Formula Injection (Excel / LibreOffice DDE)
+          if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+          return '"' + s.replace(/"/g, '""') + '"';
+        };
         const lines = [headers.join(',')];
         for (const r of this.dataRows) {
           lines.push([r.id, r.schema, r.source, r.created_at, JSON.stringify(r.data)].map(esc).join(','));

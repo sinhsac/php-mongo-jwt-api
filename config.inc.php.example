@@ -35,4 +35,14 @@ return [
     // Extra allowed origins for private JWT endpoints (same-origin is always allowed)
     // Example: ['https://app.yourdomain.com']
     'cors_origins' => [],
+
+    // Recommended: Canonical public URL (prevents Host Header Injection in emails, canonical tags & sitemap)
+    // Example: 'https://hotrogiaiphapso.info'
+    'app_url' => '',
+
+    // Optional allowlist of accepted Host headers (fallback if app_url is empty)
+    'allowed_hosts' => [],
+
+    // Set true only if your SMTP server runs on localhost / private LAN
+    'allow_local_smtp' => false,
 ];

@@ -418,6 +418,23 @@ class MailerService
         string $rawMessage,
         string $heloDomain
     ): void {
+        // SSRF protection: prevent probing internal/loopback/metadata services via SMTP host
+        if (!Config::get('allow_local_smtp', false)) {
+            $cleanHost = strtolower(trim($host, '[] '));
+            if ($cleanHost === '' || $cleanHost === 'localhost' || str_ends_with($cleanHost, '.local') || str_ends_with($cleanHost, '.internal')) {
+                throw new \RuntimeException('Private or loopback SMTP hosts are blocked by security policy.');
+            }
+            $ips = filter_var($cleanHost, FILTER_VALIDATE_IP) ? [$cleanHost] : (@gethostbynamel($cleanHost) ?: []);
+            if (empty($ips)) {
+                throw new \RuntimeException('Could not resolve SMTP hostname.');
+            }
+            foreach ($ips as $ip) {
+                if (!WebhookService::isPublicIp((string)$ip)) {
+                    throw new \RuntimeException('SMTP host resolves to a restricted/private IP address.');
+                }
+            }
+        }
+
         $scheme = $encryption === 'ssl' ? 'ssl://' : 'tcp://';
         $ctx = stream_context_create([
             'ssl' => [

@@ -83,7 +83,7 @@ class SpamGuard
         @file_put_contents($file, json_encode($record), LOCK_EX);
 
         $sig = hash_hmac('sha256', $id . '|' . $powSalt . '|' . $now, (string)Config::get('jwt_secret'));
-        $svg = self::renderSvgCaptcha($code);
+        $captchaDataUri = self::renderCaptchaDataUri($code);
 
         $regMode = (string)($settings['registration_mode'] ?? (!empty($settings['registration_enabled']) ? 'open' : 'closed'));
 
@@ -93,7 +93,7 @@ class SpamGuard
             'pow_salt'             => $powSalt,
             'pow_difficulty'       => $difficulty,
             'captcha_enabled'      => (bool)($settings['captcha_enabled'] ?? true),
-            'captcha_svg'          => 'data:image/svg+xml;base64,' . base64_encode($svg),
+            'captcha_svg'          => $captchaDataUri,
             'registration_enabled' => $regMode !== 'closed',
             'registration_mode'    => $regMode,
             'require_email'        => (bool)($settings['require_email_on_register'] ?? false),
@@ -145,13 +145,15 @@ class SpamGuard
         }
 
         $file = self::challengeDir() . '/' . $challengeId . '.json';
-        if (!file_exists($file)) {
+        $claimed = $file . '.used.' . bin2hex(random_bytes(4));
+        // Atomic rename guarantees strictly single-use consumption even under concurrent requests
+        if (!@rename($file, $claimed)) {
             SecurityLogger::log($logEvent, $ip, ['reason' => 'expired_or_reused_challenge']);
             Response::error('Verification challenge expired or already used. Please refresh and try again.', 400, ['code' => 'CHALLENGE_EXPIRED']);
         }
 
-        $record = json_decode((string)@file_get_contents($file), true);
-        @unlink($file);
+        $record = json_decode((string)@file_get_contents($claimed), true);
+        @unlink($claimed);
 
         if (!is_array($record) || time() > (int)($record['expires_at'] ?? 0)) {
             SecurityLogger::log($logEvent, $ip, ['reason' => 'challenge_expired']);
@@ -282,7 +284,134 @@ class SpamGuard
     }
 
     /**
-     * Generate a clean, high-contrast distorted SVG CAPTCHA with Bezier noise arcs & dots.
+     * Generate a rasterized, wave-warped PNG CAPTCHA using PHP GD (cannot be parsed via SVG <text> regex).
+     */
+    private static function renderCaptchaDataUri(string $code): string
+    {
+        if (function_exists('imagecreatetruecolor') && function_exists('imagepng')) {
+            $png = self::renderGdPngCaptcha($code);
+            if ($png !== null) {
+                return 'data:image/png;base64,' . base64_encode($png);
+            }
+        }
+        return 'data:image/svg+xml;base64,' . base64_encode(self::renderSvgCaptcha($code));
+    }
+
+    private static function renderGdPngCaptcha(string $code): ?string
+    {
+        $w = 210;
+        $h = 64;
+        $src = @imagecreatetruecolor($w, $h);
+        if (!$src) {
+            return null;
+        }
+
+        // Soft light-indigo vertical gradient background
+        for ($y = 0; $y < $h; $y++) {
+            $t = $y / $h;
+            $r = (int)(248 - 10 * $t);
+            $g = (int)(250 - 8 * $t);
+            $b = (int)(252 + 3 * $t);
+            $col = imagecolorallocate($src, $r, $g, $b);
+            imageline($src, 0, $y, $w, $y, $col);
+        }
+
+        $palette = [
+            imagecolorallocate($src, 30, 41, 59),
+            imagecolorallocate($src, 29, 78, 216),
+            imagecolorallocate($src, 15, 118, 110),
+            imagecolorallocate($src, 67, 56, 202),
+            imagecolorallocate($src, 51, 65, 85),
+        ];
+        $noiseCols = [
+            imagecolorallocate($src, 148, 163, 184),
+            imagecolorallocate($src, 129, 140, 248),
+            imagecolorallocate($src, 94, 234, 212),
+        ];
+
+        // Background noise speckles & arcs
+        for ($i = 0; $i < 90; $i++) {
+            imagesetpixel($src, random_int(2, $w - 3), random_int(2, $h - 3), $noiseCols[random_int(0, count($noiseCols) - 1)]);
+        }
+        for ($i = 0; $i < 5; $i++) {
+            $nc = $noiseCols[random_int(0, count($noiseCols) - 1)];
+            imagearc(
+                $src,
+                random_int(20, $w - 20),
+                random_int(10, $h - 10),
+                random_int(60, 180),
+                random_int(20, 60),
+                random_int(0, 180),
+                random_int(180, 360),
+                $nc
+            );
+        }
+
+        $fontCandidates = [
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        ];
+        $fontPath = null;
+        foreach ($fontCandidates as $cand) {
+            if (is_readable($cand)) {
+                $fontPath = $cand;
+                break;
+            }
+        }
+
+        $len = strlen($code);
+        $step = (int)(($w - 34) / $len);
+        for ($i = 0; $i < $len; $i++) {
+            $col = $palette[random_int(0, count($palette) - 1)];
+            $x = 20 + $i * $step + random_int(-3, 4);
+            $y = 43 + random_int(-5, 6);
+            if ($fontPath !== null && function_exists('imagettftext')) {
+                $size = random_int(20, 24);
+                $angle = random_int(-20, 20);
+                @imagettftext($src, $size, $angle, $x, $y, $col, $fontPath, $code[$i]);
+            } else {
+                imagestring($src, 5, $x, $y - 18, $code[$i], $col);
+            }
+        }
+
+        // Foreground interference lines
+        for ($i = 0; $i < 3; $i++) {
+            $nc = $palette[random_int(0, count($palette) - 1)];
+            imageline($src, random_int(0, 35), random_int(8, $h - 8), random_int($w - 35, $w), random_int(8, $h - 8), $nc);
+        }
+
+        // Sinusoidal horizontal/vertical wave warp (makes automated OCR significantly harder while staying readable)
+        $dst = imagecreatetruecolor($w, $h);
+        $bgFallback = imagecolorallocate($dst, 243, 246, 253);
+        imagefill($dst, 0, 0, $bgFallback);
+        $ampX = random_int(15, 26) / 10.0;
+        $ampY = random_int(14, 24) / 10.0;
+        $freqX = random_int(9, 14) / 100.0;
+        $freqY = random_int(8, 13) / 100.0;
+        $phase = random_int(0, 628) / 100.0;
+
+        for ($y = 0; $y < $h; $y++) {
+            for ($x = 0; $x < $w; $x++) {
+                $sx = (int)round($x + sin($y * $freqX + $phase) * $ampX);
+                $sy = (int)round($y + cos($x * $freqY + $phase) * $ampY);
+                if ($sx >= 0 && $sx < $w && $sy >= 0 && $sy < $h) {
+                    imagesetpixel($dst, $x, $y, imagecolorat($src, $sx, $sy));
+                }
+            }
+        }
+
+        ob_start();
+        imagepng($dst, null, 6);
+        $raw = ob_get_clean();
+        imagedestroy($src);
+        imagedestroy($dst);
+
+        return is_string($raw) && $raw !== '' ? $raw : null;
+    }
+
+    /**
+     * Fallback distorted SVG CAPTCHA (used only when PHP GD is unavailable).
      */
     private static function renderSvgCaptcha(string $code): string
     {

@@ -81,7 +81,7 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <script src="./i18n.js?v=3.6"></script>
+  <script src="./i18n.js?v=3.7"></script>
 </head>
 <body class="overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
 
@@ -540,14 +540,19 @@
         else el.textContent = I18N.t('status_checking', lang);
       }
 
+      function escHtml(s) {
+        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
       function renderPricing() {
         const grid = document.getElementById('pricing-grid');
         const order = ['free', 'pro', 'business'];
         grid.innerHTML = order.map((key) => {
           const p = plansData[key];
           if (!p) return '';
-          const desc = lang === 'en' ? (p.description_en || p.description_vi || '') : (p.description_vi || p.description_en || '');
-          const priceStr = I18N.formatPrice(p, lang);
+          const desc = escHtml(lang === 'en' ? (p.description_en || p.description_vi || '') : (p.description_vi || p.description_en || ''));
+          const priceStr = escHtml(I18N.formatPrice(p, lang));
+          const labelSafe = escHtml(p.label || key);
           const isFree = (lang === 'vi' ? Number(p.price_vnd) : Number(p.price_usd)) <= 0;
           const borderCls = p.highlighted
             ? 'border-2 border-brand-600 dark:border-brand-500 shadow-xl shadow-brand-600/10 ring-1 ring-brand-600/10'
@@ -569,28 +574,28 @@
             <div class="relative rounded-2xl bg-white dark:bg-slate-900 ${borderCls} p-6 sm:p-7 flex flex-col justify-between">
               <div>
                 <div class="flex items-center justify-between gap-2">
-                  <h3 class="text-lg font-bold text-slate-900 dark:text-white">${p.label}</h3>
-                  ${p.highlighted ? `<span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300">${I18N.t('popular', lang)}</span>` : ''}
+                  <h3 class="text-lg font-bold text-slate-900 dark:text-white">${labelSafe}</h3>
+                  ${p.highlighted ? `<span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300">${escHtml(I18N.t('popular', lang))}</span>` : ''}
                 </div>
                 <p class="mt-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 min-h-[2.5rem]">${desc}</p>
                 <div class="mt-5 flex items-baseline gap-1.5">
                   <span class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">${priceStr}</span>
-                  ${!isFree ? `<span class="text-xs text-slate-500">${I18N.t('per_month', lang)}</span>` : ''}
+                  ${!isFree ? `<span class="text-xs text-slate-500">${escHtml(I18N.t('per_month', lang))}</span>` : ''}
                 </div>
                 <ul class="mt-6 space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-slate-800 pt-5">
                   ${rows.map(([lbl, val]) => `
                     <li class="flex items-center justify-between gap-2">
                       <span class="inline-flex items-center gap-2">
                         <span class="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">✓</span>
-                        <span>${lbl}</span>
+                        <span>${escHtml(lbl)}</span>
                       </span>
-                      <strong class="font-mono text-slate-900 dark:text-white">${val}</strong>
+                      <strong class="font-mono text-slate-900 dark:text-white">${escHtml(val)}</strong>
                     </li>
                   `).join('')}
                 </ul>
               </div>
-              <a href="${isFree ? './dashboard/#register' : `./dashboard/?plan=${key}#register`}" class="mt-7 w-full text-center py-3 rounded-xl text-sm font-semibold transition ${btnCls}">
-                ${isFree ? I18N.t('price_cta_free', lang) : I18N.t('price_cta_paid', lang)}
+              <a href="${isFree ? './dashboard/#register' : `./dashboard/?plan=${encodeURIComponent(key)}#register`}" class="mt-7 w-full text-center py-3 rounded-xl text-sm font-semibold transition ${btnCls}">
+                ${escHtml(isFree ? I18N.t('price_cta_free', lang) : I18N.t('price_cta_paid', lang))}
               </a>
             </div>
           `;

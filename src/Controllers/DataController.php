@@ -72,11 +72,36 @@ class DataController
     }
 
     /**
+     * Check whether a field path targets `_meta` or any hidden/blocked field (prevents Blind Oracle exfiltration).
+     */
+    private static function isFieldBlocked(string $field, array $blockedFields): bool
+    {
+        $f = strtolower(trim($field));
+        if ($f === '' || $f === '_meta' || str_starts_with($f, '_meta.')) {
+            return true;
+        }
+        foreach ($blockedFields as $bf) {
+            $bf = strtolower(trim((string)$bf));
+            if ($bf !== '' && ($f === $bf || str_starts_with($f, $bf . '.'))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Apply advanced safe querying (?filter=, ?q=, ?q_field=, ?from=, ?to=, ?range=)
      * to a base MongoDB filter. Shared by Private List & Public Read-Only List.
+     * Enforces $blockedFields (e.g. API key hidden_fields) to prevent blind oracle leaks.
      */
-    public static function applyAdvancedFilters(array $baseFilter, array $query, ?string $userId = null, ?string $schema = null, string $projectId = 'default'): array
-    {
+    public static function applyAdvancedFilters(
+        array $baseFilter,
+        array $query,
+        ?string $userId = null,
+        ?string $schema = null,
+        string $projectId = 'default',
+        array $blockedFields = []
+    ): array {
         $conditions = [$baseFilter];
 
         // 1. Scalar equality filter (?filter={"status":"paid"})
@@ -85,7 +110,16 @@ class DataController
             if (is_array($extra)) {
                 $san = InputSanitizer::sanitizeQueryFilter($extra);
                 if (!empty($san)) {
-                    $conditions[] = $san;
+                    $safeSan = [];
+                    foreach ($san as $mongoKey => $val) {
+                        $rawField = str_starts_with($mongoKey, 'data.') ? substr($mongoKey, 5) : $mongoKey;
+                        if (!self::isFieldBlocked($rawField, $blockedFields)) {
+                            $safeSan[$mongoKey] = $val;
+                        }
+                    }
+                    if (!empty($safeSan)) {
+                        $conditions[] = $safeSan;
+                    }
                 }
             }
         }
@@ -126,6 +160,9 @@ class DataController
                     if (!preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.\-]{0,63}$/', $field) || str_contains($field, '..') || !is_array($ops)) {
                         continue;
                     }
+                    if (self::isFieldBlocked($field, $blockedFields)) {
+                        continue;
+                    }
                     $mongoOps = [];
                     foreach ($ops as $op => $val) {
                         if (!isset($opMap[$op])) continue;
@@ -150,7 +187,9 @@ class DataController
             if ($safeRegex !== '') {
                 $searchFields = [];
                 if (!empty($query['q_field']) && is_string($query['q_field']) && preg_match('/^[a-zA-Z0-9_.\-]{1,64}$/', $query['q_field'])) {
-                    $searchFields = [$query['q_field']];
+                    if (!self::isFieldBlocked($query['q_field'], $blockedFields)) {
+                        $searchFields = [$query['q_field']];
+                    }
                 } else {
                     // Use defined schema string properties if available + common fallback fields
                     if ($userId && $schema) {
@@ -165,14 +204,20 @@ class DataController
                         }
                     }
                     $searchFields = array_values(array_unique(array_merge($searchFields, self::DEFAULT_SEARCH_FIELDS)));
+                    $searchFields = array_values(array_filter(
+                        $searchFields,
+                        fn(string $sf): bool => !self::isFieldBlocked($sf, $blockedFields)
+                    ));
                     $searchFields = array_slice($searchFields, 0, 12);
                 }
 
-                $orClause = [];
-                foreach ($searchFields as $sf) {
-                    $orClause[] = ['data.' . $sf => ['$regex' => $safeRegex, '$options' => 'i']];
+                if (!empty($searchFields)) {
+                    $orClause = [];
+                    foreach ($searchFields as $sf) {
+                        $orClause[] = ['data.' . $sf => ['$regex' => $safeRegex, '$options' => 'i']];
+                    }
+                    $conditions[] = ['$or' => $orClause];
                 }
-                $conditions[] = ['$or' => $orClause];
             }
         }
 
@@ -181,7 +226,7 @@ class DataController
 
     public static function listSchemas(array $user): void
     {
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $match = array_merge(['user_id' => $user['sub']], ProjectController::projectFilter($projectId));
 
         $pipeline = [
@@ -194,7 +239,7 @@ class DataController
             ['$sort' => ['count' => -1, '_id' => 1]],
         ];
 
-        $cursor = Database::documents()->aggregate($pipeline);
+        $cursor = Database::documents()->aggregate($pipeline, ['maxTimeMS' => 3000]);
         $list = [];
         foreach ($cursor as $row) {
             $list[] = [
@@ -212,7 +257,7 @@ class DataController
     public static function userSummary(array $user): void
     {
         $uid = $user['sub'];
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $pf = ProjectController::projectFilter($projectId);
 
         $keysCount     = Database::apiKeys()->countDocuments(array_merge(['user_id' => $uid], $pf));
@@ -243,7 +288,7 @@ class DataController
      */
     public static function recentEvents(array $user): void
     {
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $limit = min(max((int)($_GET['limit'] ?? 30), 1), 60);
 
         $conditions = [
@@ -281,7 +326,7 @@ class DataController
     public static function list(array $user, string $schema): void
     {
         self::validateSchemaName($schema);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
 
         $limit = min(max((int)($_GET['limit'] ?? 20), 1), 100);
         $skip  = max((int)($_GET['skip'] ?? 0), 0);
@@ -297,9 +342,10 @@ class DataController
         $selectedFields = self::parseFieldsParam(isset($_GET['fields']) ? (string)$_GET['fields'] : null);
 
         $cursor = Database::documents()->find($filter, [
-            'limit' => $limit,
-            'skip'  => $skip,
-            'sort'  => [$sortField => $sortOrder],
+            'limit'     => $limit,
+            'skip'      => $skip,
+            'sort'      => [$sortField => $sortOrder],
+            'maxTimeMS' => 3000,
         ]);
 
         $data = [];
@@ -307,7 +353,7 @@ class DataController
             $data[] = self::formatDoc($doc, $selectedFields);
         }
 
-        $total = Database::documents()->countDocuments($filter);
+        $total = Database::documents()->countDocuments($filter, ['maxTimeMS' => 3000]);
 
         Response::json([
             'data'  => $data,
@@ -323,7 +369,7 @@ class DataController
         self::validateSchemaName($schema);
         QuotaService::enforceResourceQuota($user['sub'], 'documents', 1, $user['role'] ?? null);
 
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
 
         $data = $body['data'] ?? $body;
         if (!is_array($data)) {
@@ -360,7 +406,8 @@ class DataController
             $schema,
             (string)$doc['_id'],
             $data,
-            'private_api'
+            'private_api',
+            $projectId
         );
 
         Response::json([
@@ -372,7 +419,7 @@ class DataController
     public static function bulkDelete(array $user, string $schema, array $body): void
     {
         self::validateSchemaName($schema);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
 
         $ids = $body['ids'] ?? [];
         if (!is_array($ids) || empty($ids)) {
@@ -412,7 +459,7 @@ class DataController
     public static function bulkImport(array $user, string $schema, array $body): void
     {
         self::validateSchemaName($schema);
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
 
         $items = $body['items'] ?? (array_is_list($body) ? $body : []);
         if (!is_array($items) || empty($items)) {
@@ -466,7 +513,7 @@ class DataController
             Response::error('Invalid id', 400);
         }
 
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(
             ['_id' => $oid, 'user_id' => $user['sub'], 'schema' => $schema],
             ProjectController::projectFilter($projectId)
@@ -487,7 +534,7 @@ class DataController
             Response::error('Invalid id', 400);
         }
 
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $data = $body['data'] ?? $body;
         if (!is_array($data)) {
             Response::error('Body must be a JSON object', 400);
@@ -545,7 +592,7 @@ class DataController
             Response::error('Invalid id', 400);
         }
 
-        $projectId = ProjectController::resolveProjectId();
+        $projectId = ProjectController::resolveProjectId($user['sub']);
         $filter = array_merge(
             ['_id' => $oid, 'user_id' => $user['sub'], 'schema' => $schema],
             ProjectController::projectFilter($projectId)

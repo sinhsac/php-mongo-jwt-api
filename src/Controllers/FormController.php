@@ -167,7 +167,8 @@ class FormController
             $schemaName,
             $insertedId,
             $cleanData,
-            'hosted_form'
+            'hosted_form',
+            $projectId
         );
 
         Response::json([

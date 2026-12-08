@@ -489,21 +489,22 @@ if (str_starts_with($path, '/public/')) {
                 ['user_id' => $apiKeyDoc['user_id'], 'schema' => $schema],
                 ProjectController::projectFilter($projectId)
             );
-            $filter = DataController::applyAdvancedFilters($baseFilter, $_GET, $apiKeyDoc['user_id'], $schema, $projectId);
-            $selectedFields = DataController::parseFieldsParam(isset($_GET['fields']) ? (string)$_GET['fields'] : null);
             $hiddenFields = is_array($apiKeyDoc['hidden_fields'] ?? null) ? $apiKeyDoc['hidden_fields'] : [];
+            $filter = DataController::applyAdvancedFilters($baseFilter, $_GET, $apiKeyDoc['user_id'], $schema, $projectId, $hiddenFields);
+            $selectedFields = DataController::parseFieldsParam(isset($_GET['fields']) ? (string)$_GET['fields'] : null);
 
             $cursor = Database::documents()->find($filter, [
-                'limit' => $limit,
-                'skip'  => $skip,
-                'sort'  => ['created_at' => $sortOrder],
+                'limit'     => $limit,
+                'skip'      => $skip,
+                'sort'      => ['created_at' => $sortOrder],
+                'maxTimeMS' => 3000,
             ]);
 
             $items = [];
             foreach ($cursor as $doc) {
                 $items[] = sanitizePublicReadDoc($doc, $hiddenFields, $selectedFields);
             }
-            $total = Database::documents()->countDocuments($filter);
+            $total = Database::documents()->countDocuments($filter, ['maxTimeMS' => 3000]);
 
             header('Cache-Control: public, max-age=15');
             Response::json([
@@ -610,7 +611,8 @@ if (str_starts_with($path, '/public/')) {
                 $schema,
                 $insertedId,
                 $data,
-                'public_api'
+                'public_api',
+                $projectId
             );
 
             if (isset($_GET['beacon']) || ($body['beacon'] ?? false)) {
@@ -917,6 +919,9 @@ try {
     }
     if ($path === '/admin/plans') {
         $user = requireAuth();
+        if (($user['role'] ?? '') !== 'admin') {
+            Response::error('Admin access required', 403);
+        }
         RateLimiter::enforce('admin_api', $user['sub'], 60, 60, $clientIp);
         if ($method === 'GET') {
             Response::json(['plans' => QuotaService::getAllPlans()]);

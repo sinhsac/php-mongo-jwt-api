@@ -116,15 +116,13 @@ class AuthController
             try {
                 $mailCfg = MailerService::getAdminConfig();
                 if (!empty($mailCfg['enabled']) && !empty($mailCfg['send_welcome'])) {
-                    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-                    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-                    $base = Config::get('base_path', '');
+                    $appUrl = Config::appUrl();
                     $planDef = QuotaService::getPlanDefinition($plan);
                     $lang = ($body['lang'] ?? 'vi') === 'en' ? 'en' : 'vi';
                     EmailTemplateService::sendTemplate('welcome', $email, [
                         'username'      => $username,
                         'plan_name'     => (string)$planDef['label'],
-                        'dashboard_url' => "{$scheme}://{$host}{$base}/dashboard/",
+                        'dashboard_url' => "{$appUrl}/dashboard/",
                     ], $lang);
                 }
             } catch (\Throwable $e) {

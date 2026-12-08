@@ -64,11 +64,9 @@ class InviteController
 
     private static function dispatchInviteEmail(array $inviteDoc, string $toEmail, string $lang = 'vi', ?string $customNote = null): array
     {
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $base = Config::get('base_path', '');
+        $appUrl = Config::appUrl();
         $code = (string)$inviteDoc['code'];
-        $regUrl = "{$scheme}://{$host}{$base}/dashboard/?invite=" . urlencode($code) . '#register';
+        $regUrl = "{$appUrl}/dashboard/?invite=" . urlencode($code) . '#register';
 
         $planDef = QuotaService::getPlanDefinition((string)($inviteDoc['plan_grant'] ?? 'free'));
         $expiresText = isset($inviteDoc['expires_at']) && $inviteDoc['expires_at'] instanceof UTCDateTime
