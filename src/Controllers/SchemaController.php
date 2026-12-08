@@ -102,6 +102,7 @@ class SchemaController
         $result = Database::schemas()->insertOne($doc);
         $doc['_id'] = $result->getInsertedId();
         SchemaValidator::invalidate($user['sub'], $name, $projectId);
+        QuotaService::adjustResourceCount($user['sub'], 'schemas', 1);
 
         Response::json([
             'message' => 'Schema created',
@@ -190,6 +191,7 @@ class SchemaController
             Response::error('Schema not found', 404);
         }
         SchemaValidator::invalidate($user['sub'], $name, $projectId);
+        QuotaService::adjustResourceCount($user['sub'], 'schemas', -1);
         Response::json(['message' => 'Schema deleted']);
     }
 

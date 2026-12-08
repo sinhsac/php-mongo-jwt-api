@@ -89,9 +89,7 @@ class EmailTemplateService
         }
         foreach (['body_vi', 'body_en'] as $bf) {
             if (array_key_exists($bf, $body)) {
-                // Strip script/iframe tags for safety
-                $clean = preg_replace('/<(script|iframe|object|embed|form)\b[^>]*>.*?<\/\1>/is', '', (string)$body[$bf]);
-                $tpl[$bf] = mb_substr(trim((string)$clean), 0, 12000);
+                $tpl[$bf] = mb_substr(trim(self::sanitizeHtml((string)$body[$bf])), 0, 12000);
             }
         }
 
@@ -137,7 +135,7 @@ class EmailTemplateService
         $bodyRaw    = (string)($tpl["body_{$lang}"] ?? $tpl['body_vi']);
 
         $subject = self::interpolate($subjectRaw, $vars, false);
-        $innerHtml = self::interpolate($bodyRaw, $vars, true);
+        $innerHtml = self::interpolate(self::sanitizeHtml($bodyRaw), $vars, true);
 
         $html = self::wrapLayout($brand, $subject, $innerHtml, $lang, (string)($cfg['unsubscribe_url'] ?? ''));
         $text = $subject . "\n" . str_repeat('-', min(48, mb_strlen($subject))) . "\n\n"
@@ -168,6 +166,18 @@ class EmailTemplateService
         );
     }
 
+    /**
+     * Sanitize email template HTML: remove dangerous tags, inline event handlers, and scriptable URI schemes.
+     */
+    public static function sanitizeHtml(string $html): string
+    {
+        $clean = (string)preg_replace('/<(script|iframe|object|embed|form|svg|math|style)\b[^>]*>.*?<\/\1>/is', '', $html);
+        $clean = (string)preg_replace('/<\/?(script|iframe|object|embed|form|svg|math|base|meta|link)\b[^>]*\/?>/is', '', $clean);
+        $clean = (string)preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $clean);
+        $clean = (string)preg_replace('/(href|src)\s*=\s*(["\']?)\s*(?:javascript|vbscript|data):/i', '$1=$2#blocked:', $clean);
+        return $clean;
+    }
+
     private static function interpolate(string $template, array $vars, bool $escapeHtml): string
     {
         return (string)preg_replace_callback('/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/', function ($m) use ($vars, $escapeHtml) {
@@ -188,7 +198,8 @@ class EmailTemplateService
             ? "This is a transactional email from {$b}. Please do not reply unless you need support."
             : "Đây là email giao dịch tự động từ hệ thống {$b}.";
         $unsubHtml = '';
-        if ($unsubUrl !== '' && filter_var($unsubUrl, FILTER_VALIDATE_URL)) {
+        $unsubScheme = strtolower((string)(parse_url($unsubUrl, PHP_URL_SCHEME) ?? ''));
+        if ($unsubUrl !== '' && in_array($unsubScheme, ['http', 'https'], true) && filter_var($unsubUrl, FILTER_VALIDATE_URL)) {
             $u = htmlspecialchars($unsubUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $lbl = $lang === 'en' ? 'Manage email preferences' : 'Quản lý nhận thông báo';
             $unsubHtml = " &bull; <a href=\"{$u}\" style=\"color:#64748b;text-decoration:underline;\">{$lbl}</a>";

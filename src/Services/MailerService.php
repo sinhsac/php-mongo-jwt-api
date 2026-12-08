@@ -143,7 +143,14 @@ class MailerService
             $next['reply_to'] = $rt;
         }
         if (array_key_exists('unsubscribe_url', $body)) {
-            $next['unsubscribe_url'] = mb_substr(trim((string)$body['unsubscribe_url']), 0, 240);
+            $u = mb_substr(trim((string)$body['unsubscribe_url']), 0, 240);
+            if ($u !== '' && !filter_var($u, FILTER_VALIDATE_EMAIL)) {
+                $scheme = strtolower((string)(parse_url($u, PHP_URL_SCHEME) ?? ''));
+                if (!in_array($scheme, ['http', 'https'], true) || !filter_var($u, FILTER_VALIDATE_URL)) {
+                    throw new \InvalidArgumentException('unsubscribe_url must be a valid http(s) URL or email address.');
+                }
+            }
+            $next['unsubscribe_url'] = $u;
         }
         if (array_key_exists('brand_name', $body)) {
             $next['brand_name'] = mb_substr(trim((string)$body['brand_name']), 0, 80);
@@ -237,10 +244,11 @@ class MailerService
             $headers['Reply-To'] = '<' . $cfg['reply_to'] . '>';
         }
         if (!empty($cfg['unsubscribe_url'])) {
-            $unsub = (string)$cfg['unsubscribe_url'];
+            $unsub = trim((string)$cfg['unsubscribe_url']);
+            $unsubScheme = strtolower((string)(parse_url($unsub, PHP_URL_SCHEME) ?? ''));
             if (filter_var($unsub, FILTER_VALIDATE_EMAIL)) {
                 $headers['List-Unsubscribe'] = '<mailto:' . $unsub . '?subject=unsubscribe>';
-            } elseif (filter_var($unsub, FILTER_VALIDATE_URL)) {
+            } elseif (in_array($unsubScheme, ['http', 'https'], true) && filter_var($unsub, FILTER_VALIDATE_URL)) {
                 $headers['List-Unsubscribe'] = '<' . $unsub . '>';
                 $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
             }

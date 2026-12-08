@@ -69,10 +69,14 @@ if ($path === '//') {
     $path = '/';
 }
 
+// Check IP banlist & global burst limit FIRST (even before OPTIONS preflight!)
+RateLimiter::enforceNotBanned($clientIp);
+RateLimiter::enforce('global', $clientIp, 180, 60, $clientIp);
+
 // ---------- Global OPTIONS (preflight) ----------
 if ($method === 'OPTIONS') {
     $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
-    if ($origin) {
+    if ($origin && preg_match('#^https?://[a-zA-Z0-9.\-:\[\]]+$#', $origin)) {
         header('Access-Control-Allow-Origin: ' . $origin);
         header('Vary: Origin');
     } else {
@@ -84,12 +88,6 @@ if ($method === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
-
-// Check IP banlist first (<0.5ms local file lookup)
-RateLimiter::enforceNotBanned($clientIp);
-
-// Global burst DDoS protection per IP (180 req/min across all routes)
-RateLimiter::enforce('global', $clientIp, 180, 60, $clientIp);
 
 // ---------- Helpers ----------
 function getBearerToken(): ?string
@@ -157,7 +155,7 @@ function requireAuth(): array
     $jti = isset($payload['jti']) ? (string)$payload['jti'] : null;
     $iat = (int)($payload['iat'] ?? 0);
 
-    if (TokenRevocation::isTokenRevoked($jti) || TokenRevocation::isIssuedBeforeInvalidation($sub, $iat)) {
+    if (TokenRevocation::isTokenRevoked($jti) || TokenRevocation::isIssuedBeforeInvalidation($sub, $iat, $jti)) {
         Response::error('Session has been revoked. Please sign in again.', 401);
     }
 

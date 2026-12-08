@@ -52,9 +52,9 @@ class SpamGuard
     }
 
     /**
-     * Issue a new single-use registration challenge (SVG CAPTCHA + SHA-256 PoW).
+     * Issue a new single-use, purpose-bound challenge (GD PNG CAPTCHA + SHA-256 PoW).
      */
-    public static function issueChallenge(string $ip): array
+    public static function issueChallenge(string $ip, string $purpose = 'register'): array
     {
         self::gc();
 
@@ -71,6 +71,7 @@ class SpamGuard
 
         $record = [
             'id'         => $id,
+            'purpose'    => $purpose,
             'ip_hash'    => hash('sha256', $ip),
             'code_hash'  => hash('sha256', strtoupper($code)),
             'pow_salt'   => $powSalt,
@@ -82,7 +83,7 @@ class SpamGuard
         $file = self::challengeDir() . '/' . $id . '.json';
         @file_put_contents($file, json_encode($record), LOCK_EX);
 
-        $sig = hash_hmac('sha256', $id . '|' . $powSalt . '|' . $now, (string)Config::get('jwt_secret'));
+        $sig = hash_hmac('sha256', $id . '|' . $powSalt . '|' . $now . '|' . $purpose, (string)Config::get('jwt_secret'));
         $captchaDataUri = self::renderCaptchaDataUri($code);
 
         $regMode = (string)($settings['registration_mode'] ?? (!empty($settings['registration_enabled']) ? 'open' : 'closed'));
@@ -115,15 +116,19 @@ class SpamGuard
             Response::error('Public registration is currently disabled by administrator.', 403);
         }
 
-        self::verifyBotChallenge($body, $ip, 'spam_register');
+        self::verifyBotChallenge($body, $ip, 'spam_register', 'register');
     }
 
     /**
-     * Reusable anti-bot verification (Honeypot + Single-Use Challenge + SVG CAPTCHA + SHA-256 PoW).
+     * Reusable anti-bot verification (Honeypot + Single-Use Scope-Bound Challenge + GD PNG CAPTCHA + SHA-256 PoW).
      * Used by both /register and Hosted Forms (/public/forms/{slug}).
      */
-    public static function verifyBotChallenge(array $body, string $ip, string $logEvent = 'spam_register'): void
-    {
+    public static function verifyBotChallenge(
+        array $body,
+        string $ip,
+        string $logEvent = 'spam_register',
+        string $expectedPurpose = 'register'
+    ): void {
         $settings = SettingsStore::getAll();
 
         // 1. Honeypot trap (hidden field that real humans leave empty)
@@ -160,9 +165,16 @@ class SpamGuard
             Response::error('Verification challenge expired. Please refresh and try again.', 400, ['code' => 'CHALLENGE_EXPIRED']);
         }
 
+        $recordPurpose = (string)($record['purpose'] ?? 'register');
+        if ($recordPurpose !== $expectedPurpose) {
+            SecurityLogger::log($logEvent, $ip, ['reason' => 'challenge_purpose_mismatch']);
+            RateLimiter::recordStrike($ip, 'invalid_challenge_sig', 2);
+            Response::error('Verification challenge is not valid for this endpoint. Please refresh.', 400, ['code' => 'CHALLENGE_INVALID']);
+        }
+
         $expectedSig = hash_hmac(
             'sha256',
-            $record['id'] . '|' . $record['pow_salt'] . '|' . $record['issued_at'],
+            $record['id'] . '|' . $record['pow_salt'] . '|' . $record['issued_at'] . '|' . $expectedPurpose,
             (string)Config::get('jwt_secret')
         );
         if (!hash_equals($expectedSig, $challengeToken)) {

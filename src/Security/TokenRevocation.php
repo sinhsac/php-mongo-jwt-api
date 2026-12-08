@@ -25,6 +25,21 @@ class TokenRevocation
         }
         $file = self::dir() . '/jti_' . hash('sha256', $jti) . '.exp';
         @file_put_contents($file, (string)$expiresAt, LOCK_EX);
+        if (mt_rand(1, 100) === 1) {
+            self::gcExpired();
+        }
+    }
+
+    private static function gcExpired(): void
+    {
+        $files = @glob(self::dir() . '/jti_*.exp') ?: [];
+        $now = time();
+        foreach ($files as $f) {
+            $exp = (int)@file_get_contents($f);
+            if ($exp > 0 && $now > $exp) {
+                @unlink($f);
+            }
+        }
     }
 
     public static function isTokenRevoked(?string $jti): bool
@@ -45,22 +60,38 @@ class TokenRevocation
     }
 
     /**
-     * Invalidate all tokens issued before $timestamp for a given userId (e.g. password change or disable).
+     * Invalidate all tokens issued at or before $timestamp for a given userId (e.g. password change or disable).
+     * Optionally exempts a single freshly issued $exemptJti (e.g. the new token returned by changePassword).
      */
-    public static function invalidateUserTokens(string $userId, ?int $timestamp = null): void
+    public static function invalidateUserTokens(string $userId, ?int $timestamp = null, ?string $exemptJti = null): void
     {
         $ts = $timestamp ?? time();
         $file = self::dir() . '/usr_' . hash('sha256', $userId) . '.ts';
-        @file_put_contents($file, (string)$ts, LOCK_EX);
+        $payload = $exemptJti !== null ? json_encode(['ts' => $ts, 'exempt_jti' => $exemptJti]) : (string)$ts;
+        @file_put_contents($file, (string)$payload, LOCK_EX);
     }
 
-    public static function isIssuedBeforeInvalidation(string $userId, int $iat): bool
+    public static function isIssuedBeforeInvalidation(string $userId, int $iat, ?string $jti = null): bool
     {
         $file = self::dir() . '/usr_' . hash('sha256', $userId) . '.ts';
         if (!file_exists($file)) {
             return false;
         }
-        $invalidBefore = (int)@file_get_contents($file);
-        return $iat < $invalidBefore;
+        $raw = trim((string)@file_get_contents($file));
+        $invalidAt = 0;
+        $exemptJti = null;
+        if (str_starts_with($raw, '{')) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $invalidAt = (int)($decoded['ts'] ?? 0);
+                $exemptJti = isset($decoded['exempt_jti']) ? (string)$decoded['exempt_jti'] : null;
+            }
+        } else {
+            $invalidAt = (int)$raw;
+        }
+        if ($exemptJti !== null && $jti !== null && hash_equals($exemptJti, $jti)) {
+            return false;
+        }
+        return $iat <= $invalidAt;
     }
 }

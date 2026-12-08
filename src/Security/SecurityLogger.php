@@ -44,7 +44,8 @@ class SecurityLogger
     }
 
     /**
-     * Read the latest N security events (newest first).
+     * Read the latest N security events (newest first) using a bounded 256KB tail read
+     * to keep memory usage constant regardless of log size.
      */
     public static function recent(int $limit = 100, ?string $eventFilter = null): array
     {
@@ -53,14 +54,31 @@ class SecurityLogger
             return [];
         }
 
-        $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-        if (!is_array($lines)) {
+        $fp = @fopen($path, 'rb');
+        if ($fp === false) {
             return [];
+        }
+        $size = (int)@filesize($path);
+        $maxRead = 262144; // 256 KB tail
+        $truncated = false;
+        if ($size > $maxRead) {
+            fseek($fp, -$maxRead, SEEK_END);
+            $truncated = true;
+        }
+        $chunk = (string)stream_get_contents($fp);
+        fclose($fp);
+
+        $lines = explode("\n", trim($chunk));
+        if ($truncated && count($lines) > 1) {
+            array_shift($lines); // drop partial first line
         }
 
         $lines = array_reverse($lines);
         $out = [];
         foreach ($lines as $line) {
+            if ($line === '') {
+                continue;
+            }
             $decoded = json_decode($line, true);
             if (!is_array($decoded)) {
                 continue;

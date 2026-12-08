@@ -294,15 +294,15 @@ class AuthController
             ]]
         );
 
-        // Invalidate all previously issued tokens for this user
-        TokenRevocation::invalidateUserTokens($user['sub'], time());
-
-        // Issue a fresh token valid from now + 1s (actually iat = time() is >= invalidBefore since we check strictly <)
+        // Issue a fresh token with its own JTI and invalidate all other tokens (including same-second tokens)
+        $freshJti = bin2hex(random_bytes(16));
         $freshToken = JwtService::encode([
+            'jti'      => $freshJti,
             'sub'      => $user['sub'],
             'username' => $doc['username'],
             'role'     => $doc['role'] ?? 'user',
         ]);
+        TokenRevocation::invalidateUserTokens($user['sub'], time(), $freshJti);
 
         Response::json([
             'message'    => 'Password updated successfully. All other sessions have been signed out.',

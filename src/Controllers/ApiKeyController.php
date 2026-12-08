@@ -193,6 +193,7 @@ class ApiKeyController
 
         $result = Database::apiKeys()->insertOne($doc);
         $doc['_id'] = $result->getInsertedId();
+        QuotaService::adjustResourceCount($user['sub'], 'api_keys', 1);
 
         Response::json([
             'message' => 'API Key created. Store the full key now – it will not be shown again.',
@@ -318,6 +319,7 @@ class ApiKeyController
 
         Database::apiKeys()->deleteOne(['_id' => $oid, 'user_id' => $user['sub']]);
         self::invalidateCacheForDoc($existing);
+        QuotaService::adjustResourceCount($user['sub'], 'api_keys', -1);
 
         Response::json(['message' => 'API Key deleted']);
     }

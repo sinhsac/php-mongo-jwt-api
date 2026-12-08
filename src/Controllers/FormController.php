@@ -78,7 +78,7 @@ class FormController
             ];
         }
 
-        $challenge = SpamGuard::issueChallenge($ip);
+        $challenge = SpamGuard::issueChallenge($ip, 'form:' . $slug);
         QuotaService::recordAndEnforcePublicRequest((string)$doc['user_id'], 1, false);
 
         Response::json([
@@ -110,8 +110,8 @@ class FormController
 
         $doc = self::findActiveForm($slug);
 
-        // Verify Honeypot + SVG CAPTCHA + SHA-256 PoW + Min Fill Time
-        SpamGuard::verifyBotChallenge($body, $ip, 'spam_form');
+        // Verify Honeypot + Scope-Bound GD PNG CAPTCHA + SHA-256 PoW + Min Fill Time
+        SpamGuard::verifyBotChallenge($body, $ip, 'spam_form', 'form:' . $slug);
 
         $ownerId = (string)$doc['user_id'];
         $projectId = (string)($doc['project_id'] ?? ProjectController::DEFAULT_PROJECT);

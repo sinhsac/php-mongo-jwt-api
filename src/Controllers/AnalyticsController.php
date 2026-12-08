@@ -13,6 +13,17 @@ use MongoDB\BSON\UTCDateTime;
  */
 class AnalyticsController
 {
+    private const CACHE_TTL = 30;
+
+    private static function cacheDir(): string
+    {
+        $dir = dirname(__DIR__, 2) . '/storage/cache/analytics';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0750, true);
+        }
+        return $dir;
+    }
+
     public static function overview(array $user): void
     {
         $days = min(max((int)($_GET['days'] ?? 7), 7), 30);
@@ -22,6 +33,19 @@ class AnalyticsController
         $startUtc = new UTCDateTime($startTs * 1000);
 
         $projectId = ProjectController::resolveProjectId($user['sub']);
+
+        // 30-second local cache prevents repeated full-collection MongoDB aggregations
+        $cacheKey = hash('sha256', ($isGlobal ? 'global' : $user['sub']) . '|' . $projectId . '|' . $days);
+        $cacheFile = self::cacheDir() . '/' . $cacheKey . '.json';
+        if (file_exists($cacheFile)) {
+            $mt = @filemtime($cacheFile);
+            if ($mt !== false && (time() - $mt) < self::CACHE_TTL) {
+                $cached = json_decode((string)@file_get_contents($cacheFile), true);
+                if (is_array($cached)) {
+                    Response::json($cached);
+                }
+            }
+        }
         $match = ['created_at' => ['$gte' => $startUtc]];
         if (!$isGlobal) {
             $match = array_merge($match, ['user_id' => $user['sub']], ProjectController::projectFilter($projectId));
@@ -46,7 +70,7 @@ class AnalyticsController
                 ],
             ]],
             ['$sort' => ['_id' => 1]],
-        ]);
+        ], ['maxTimeMS' => 3000]);
 
         $byDate = [];
         foreach ($dailyCursor as $row) {
@@ -90,7 +114,7 @@ class AnalyticsController
             ]],
             ['$sort' => ['count' => -1]],
             ['$limit' => 6],
-        ]);
+        ], ['maxTimeMS' => 3000]);
 
         $topSchemas = [];
         foreach ($topCursor as $row) {
@@ -100,13 +124,22 @@ class AnalyticsController
             ];
         }
 
-        Response::json([
+        $payload = [
             'days'          => $days,
             'scope'         => $isGlobal ? 'all' : 'user',
             'period_total'  => $periodTotal,
             'period_public' => $periodPublic,
             'series'        => $series,
             'top_schemas'   => $topSchemas,
-        ]);
+        ];
+        @file_put_contents($cacheFile, json_encode($payload), LOCK_EX);
+        if (mt_rand(1, 100) === 1) {
+            foreach ((@glob(self::cacheDir() . '/*.json') ?: []) as $f) {
+                $mt = @filemtime($f);
+                if ($mt !== false && $mt < (time() - 3600)) @unlink($f);
+            }
+        }
+
+        Response::json($payload);
     }
 }
