@@ -141,35 +141,47 @@ track('events', { name: 'signup_click', plan: 'free' });
 
 ## Self-Hosting Guide
 
-### Option A: Docker & Docker Compose (Recommended — 1-Minute Deploy)
+### Option A: Docker & Docker Compose (Recommended — No Source Clone Needed)
 
-Pre-built multi-architecture images (`linux/amd64`, `linux/arm64`) are automatically published via GitHub Actions to **GitHub Container Registry (`ghcr.io`)**:
+Pre-built multi-architecture images (`linux/amd64`, `linux/arm64`) are automatically published to **GitHub Container Registry**:
+`ghcr.io/sinhsac/php-mongo-jwt-api:latest`
+
+#### 1. Full Stack with Bundled MongoDB 7 (`docker-compose.yml` only)
+
+No need to clone the repository — download only `docker-compose.yml` and `.env.example`:
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/sinhsac/php-mongo-jwt-api.git
-cd php-mongo-jwt-api
+mkdir -p dynamic-api && cd dynamic-api
 
-# 2. Configure environment variables (set a strong JWT_SECRET & MONGO_ROOT_PASSWORD!)
-cp .env.example .env
-# Generate a 64-char hex secret:
-openssl rand -hex 32
+# Download standalone compose file & env template
+curl -fsSLO https://raw.githubusercontent.com/sinhsac/php-mongo-jwt-api/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/sinhsac/php-mongo-jwt-api/main/.env.example -o .env
+
+# Set a strong JWT_SECRET (generate with: openssl rand -hex 32) and MONGO_ROOT_PASSWORD
 nano .env
 
-# 3. Pull the pre-built image & start API + MongoDB 7 (indexes are auto-initialized!)
-docker compose pull
+# Pull the pre-built image & start API + MongoDB 7 (indexes are auto-initialized!)
 docker compose up -d
 ```
 
 Open **`http://localhost:8080/dashboard/`** (the first account you register automatically becomes **`admin`**) and **`http://localhost:8080/docs`** for Interactive API Docs.
 
-#### Build Locally Instead of Pulling GHCR
+#### 2. One-Command `docker run` (With MongoDB Atlas / External MongoDB)
+
 ```bash
-docker compose up -d --build
+docker run -d --name dynamic-api \
+  --restart unless-stopped \
+  -p 8080:80 \
+  -e MONGODB_URI="mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority" \
+  -e MONGODB_DB="dynamic_api" \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
+  -e APP_URL="https://api.yourdomain.com" \
+  -v dynamic_api_storage:/var/www/html/storage \
+  ghcr.io/sinhsac/php-mongo-jwt-api:latest
 ```
 
 #### Optional Docker Compose Profiles
-`docker-compose.yml` includes built-in optional services (disabled by default so they use zero RAM unless enabled):
+`docker-compose.yml` is completely self-contained and includes optional services (disabled by default so they use zero RAM unless enabled):
 
 | Profile | Service | Command | Purpose |
 | --- | --- | --- | --- |
@@ -177,7 +189,12 @@ docker compose up -d --build
 | `tools` | **Mongo Express** (`127.0.0.1:8081`) | `docker compose --profile tools up -d` | Web UI to inspect MongoDB collections locally |
 | `mail` | **Mailpit** (`127.0.0.1:8025`) | `docker compose --profile mail up -d` | Local SMTP trap (`mailpit:1025`) to test invite & alert emails |
 
-> **Using external MongoDB Atlas with Docker?** Just set `MONGODB_URI=mongodb+srv://...` in `.env` and start only the API container: `docker compose up -d --no-deps api`.
+#### Build Image Locally from Source (Contributors)
+```bash
+git clone https://github.com/sinhsac/php-mongo-jwt-api.git
+cd php-mongo-jwt-api
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
 
 ---
 

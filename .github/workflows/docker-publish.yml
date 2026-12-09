@@ -33,6 +33,7 @@ jobs:
       - name: Validate docker-compose.yml
         run: |
           docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.build.yml config --quiet
           docker compose --profile https --profile tools --profile mail config --quiet
 
       - name: PHP syntax lint
@@ -55,7 +56,7 @@ jobs:
 
       - name: Build API image & start stack with MongoDB 7
         run: |
-          docker compose up -d --build
+          docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
           echo "Waiting for API container to become healthy..."
           for i in $(seq 1 30); do
             status=$(docker inspect --format='{{.State.Health.Status}}' dynamic-api 2>/dev/null || echo "starting")

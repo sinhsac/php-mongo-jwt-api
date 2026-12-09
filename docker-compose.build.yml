@@ -1,0 +1,7 @@
+# Optional Compose overlay to build the API image locally from source:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile

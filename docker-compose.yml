@@ -4,9 +4,6 @@ services:
   # ============================================================================
   api:
     image: ${API_IMAGE:-ghcr.io/sinhsac/php-mongo-jwt-api:latest}
-    build:
-      context: .
-      dockerfile: Dockerfile
     container_name: dynamic-api
     restart: unless-stopped
     ports:
@@ -71,14 +68,12 @@ services:
     container_name: dynamic-api-caddy
     restart: unless-stopped
     profiles: ["https"]
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:-localhost}", "--to", "api:80"]
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
-    environment:
-      DOMAIN: ${DOMAIN:-localhost}
     volumes:
-      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
