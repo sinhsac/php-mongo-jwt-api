@@ -80,4 +80,9 @@ Database::oauthConsents()->createIndex(['user_id' => 1, 'client_id' => 1], ['uni
 Database::approvals()->createIndex(['user_id' => 1, 'approved_at' => -1]);
 Database::approvals()->createIndex(['payload_hash' => 1]);
 
+// Decoupled FIDO2 Transaction Confirmations (Out-of-Band Push-to-Sign + Callback PATCH)
+Database::confirmations()->createIndex(['confirmation_id' => 1], ['unique' => true]);
+Database::confirmations()->createIndex(['user_id' => 1, 'status' => 1, 'created_at' => -1]);
+Database::confirmations()->createIndex(['status' => 1, 'expires_at' => 1]);
+
 echo "All MongoDB indexes ensured successfully.\n";

@@ -107,4 +107,9 @@ class Database
     {
         return self::getDb()->selectCollection('approvals');
     }
+
+    public static function confirmations(): Collection
+    {
+        return self::getDb()->selectCollection('confirmations');
+    }
 }

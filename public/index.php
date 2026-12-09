@@ -17,6 +17,7 @@ use App\Controllers\DataController;
 use App\Controllers\ApiKeyController;
 use App\Controllers\AdminController;
 use App\Controllers\ApprovalController;
+use App\Controllers\ConfirmationController;
 use App\Controllers\WebhookController;
 use App\Controllers\AnalyticsController;
 use App\Controllers\ProjectController;
@@ -712,6 +713,61 @@ try {
         $user = requireAuth();
         RateLimiter::enforce('private_api', $user['sub'], 90, 60, $clientIp);
         ApprovalController::list($user);
+    }
+
+    // Decoupled Out-of-Band FIDO2 Confirmations (Push Event -> Mobile App 401/Sign -> PATCH Callback)
+    if ($path === '/confirmations') {
+        if ($method === 'POST') {
+            $callerUser = optionalAuth();
+            $apiKeyOwner = null;
+            if ($callerUser === null) {
+                $apiKeyDoc = requirePublicApiKey($clientIp, 'collect');
+                $ownerLive = getLiveUserStatus((string)$apiKeyDoc['user_id']);
+                $apiKeyOwner = [
+                    'sub'      => (string)$apiKeyDoc['user_id'],
+                    'role'     => (string)($ownerLive['role'] ?? 'user'),
+                    'username' => (string)($ownerLive['username'] ?? ''),
+                ];
+            } else {
+                RateLimiter::enforce('private_api', $callerUser['sub'], 60, 60, $clientIp);
+            }
+            ConfirmationController::create($callerUser, InputSanitizer::readJsonBody(32768, 8), $apiKeyOwner);
+        }
+        if ($method === 'GET') {
+            $user = requireAuth();
+            RateLimiter::enforce('private_api', $user['sub'], 90, 60, $clientIp);
+            ConfirmationController::list($user);
+        }
+    }
+    if ($method === 'GET' && $path === '/confirmations/pending') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 180, 60, $clientIp);
+        ConfirmationController::pending($user);
+    }
+    if ($method === 'POST' && preg_match('#^/confirmations/([a-zA-Z0-9_\-]{4,64})/confirm$#', $path, $m)) {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        ConfirmationController::confirm($user, $m[1], InputSanitizer::readJsonBody(32768, 8));
+    }
+    if ($method === 'POST' && preg_match('#^/confirmations/([a-zA-Z0-9_\-]{4,64})/decline$#', $path, $m)) {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        ConfirmationController::decline($user, $m[1], InputSanitizer::readJsonBody(8192, 4));
+    }
+    if ($method === 'GET' && preg_match('#^/confirmations/([a-zA-Z0-9_\-]{4,64})$#', $path, $m)) {
+        $callerUser = optionalAuth();
+        if ($callerUser === null) {
+            $apiKeyDoc = requirePublicApiKey($clientIp, 'collect');
+            $ownerLive = getLiveUserStatus((string)$apiKeyDoc['user_id']);
+            $callerUser = [
+                'sub'      => (string)$apiKeyDoc['user_id'],
+                'role'     => (string)($ownerLive['role'] ?? 'user'),
+                'username' => (string)($ownerLive['username'] ?? ''),
+            ];
+        } else {
+            RateLimiter::enforce('private_api', $callerUser['sub'], 120, 60, $clientIp);
+        }
+        ConfirmationController::get($callerUser, $m[1]);
     }
 
     // OAuth 2.0 & OpenID Connect (OIDC) SSO Protocol Endpoints

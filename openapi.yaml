@@ -1123,6 +1123,80 @@ paths:
         '200':
           description: Signed approval receipts list
 
+  /confirmations:
+    post:
+      tags: [FIDO2 Confirmations]
+      summary: Push a new decoupled FIDO2 confirmation event (supports JWT or X-API-Key, custom confirmation_type, acr_values, and PATCH callback with auth)
+      security:
+        - bearerAuth: []
+        - apiKeyHeader: []
+      responses:
+        '201':
+          description: Confirmation queued (PENDING)
+    get:
+      tags: [FIDO2 Confirmations]
+      summary: List confirmations and their terminal status (CONFIRMED, FAILED, USER_DECLINED, SYSTEM_DECLINED) + callback delivery result
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Confirmations list
+
+  /confirmations/pending:
+    get:
+      tags: [FIDO2 Confirmations]
+      summary: Poll PENDING confirmation events waiting for mobile app FIDO2 signing
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pending confirmations
+
+  /confirmations/{confirmation_id}:
+    get:
+      tags: [FIDO2 Confirmations]
+      summary: Check status and callback delivery outcome of a confirmation
+      parameters:
+        - name: confirmation_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Confirmation details
+
+  /confirmations/{confirmation_id}/confirm:
+    post:
+      tags: [FIDO2 Confirmations]
+      summary: Step-Up FIDO2 confirm (Call 1 -> HTTP 401 challenge; Call 2 with signed fido2_approval -> HTTP 200 CONFIRMED + dispatches PATCH callback)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: confirmation_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: CONFIRMED and PATCH callback dispatched
+        '401':
+          description: FIDO2_APPROVAL_REQUIRED challenge or FAILED signature
+
+  /confirmations/{confirmation_id}/decline:
+    post:
+      tags: [FIDO2 Confirmations]
+      summary: Decline confirmation (USER_DECLINED) and immediately dispatch PATCH callback
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: confirmation_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: USER_DECLINED and PATCH callback dispatched
+
   /admin/security/ban:
     post:
       tags: [Admin]
