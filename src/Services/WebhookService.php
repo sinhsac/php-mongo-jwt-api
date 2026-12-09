@@ -427,11 +427,20 @@ class WebhookService
 
         $method = in_array(strtoupper($method), ['POST', 'PUT', 'PATCH'], true) ? strtoupper($method) : 'POST';
 
+        $respBuf = '';
+        $maxRespBytes = 16384;
         $ch = curl_init($url);
         $opts = [
             CURLOPT_CUSTOMREQUEST  => $method,
             CURLOPT_POSTFIELDS     => $body,
-            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_WRITEFUNCTION  => static function ($ch, string $chunk) use (&$respBuf, $maxRespBytes): int {
+                $len = strlen($chunk);
+                if (strlen($respBuf) < $maxRespBytes) {
+                    $respBuf .= substr($chunk, 0, $maxRespBytes - strlen($respBuf));
+                }
+                return strlen($respBuf) >= $maxRespBytes && $len > 0 ? 0 : $len;
+            },
             CURLOPT_FOLLOWLOCATION => false, // SSRF protection: no redirects
             CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT_SEC,
             CURLOPT_TIMEOUT        => self::TOTAL_TIMEOUT_SEC,
@@ -446,15 +455,16 @@ class WebhookService
         }
 
         curl_setopt_array($ch, $opts);
-        $resp = curl_exec($ch);
-        $err  = curl_error($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_exec($ch);
+        $errNo = curl_errno($ch);
+        $err   = curl_error($ch);
+        $code  = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        if ($err !== '') {
+        if ($err !== '' && $errNo !== CURLE_WRITE_ERROR) {
             return ['success' => false, 'status_code' => $code, 'error' => mb_substr($err, 0, 200), 'body' => ''];
         }
-        $respStr = is_string($resp) ? $resp : '';
+        $respStr = $respBuf;
         $ok = $code >= 200 && $code < 300;
         $errDetail = null;
         if (!$ok) {

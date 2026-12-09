@@ -147,7 +147,7 @@ class WebAuthnService
     {
         $dir = dirname(__DIR__, 2) . '/storage/challenges';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir;
     }
@@ -238,6 +238,9 @@ class WebAuthnService
 
         if (($clientData['type'] ?? '') !== 'webauthn.create') {
             throw new \RuntimeException('Unexpected WebAuthn ceremony type.');
+        }
+        if (!empty($clientData['crossOrigin'])) {
+            throw new \RuntimeException('Cross-origin WebAuthn registration is not allowed.');
         }
         if (!hash_equals($expectedChallenge, (string)($clientData['challenge'] ?? ''))) {
             throw new \RuntimeException('WebAuthn challenge verification failed.');
@@ -332,6 +335,9 @@ class WebAuthnService
         if (($clientData['type'] ?? '') !== 'webauthn.get') {
             throw new \RuntimeException('Unexpected WebAuthn assertion type.');
         }
+        if (!empty($clientData['crossOrigin'])) {
+            throw new \RuntimeException('Cross-origin WebAuthn assertion is not allowed.');
+        }
         if (!hash_equals($expectedChallenge, (string)($clientData['challenge'] ?? ''))) {
             throw new \RuntimeException('WebAuthn challenge verification failed.');
         }
@@ -371,8 +377,8 @@ class WebAuthnService
             throw new \RuntimeException('Passkey cryptographic signature verification failed.');
         }
 
-        // Spec Section 7.2 Step 21: if either counter > 0 and new <= stored, credential may be cloned
-        $cloneSuspected = ($storedSignCount > 0 && $newSignCount > 0 && $newSignCount <= $storedSignCount);
+        // Spec Section 7.2 Step 21: if either counter > 0 and new <= stored (including reset to 0), credential may be cloned
+        $cloneSuspected = (($storedSignCount > 0 || $newSignCount > 0) && $newSignCount <= $storedSignCount);
 
         return [
             'sign_count'      => $newSignCount,
@@ -431,12 +437,15 @@ class WebAuthnService
             ];
         }
 
-        // RSA (kty=3), RS256 (alg=-257)
+        // RSA (kty=3), RS256 (alg=-257) — enforce minimum 2048-bit modulus
         if ($kty === 3 && $alg === -257) {
             $n = $cose[-1] ?? null;
             $e = $cose[-2] ?? null;
             if (!is_string($n) || !is_string($e) || $n === '' || $e === '') {
                 throw new \RuntimeException('Missing RSA modulus or exponent in COSE key.');
+            }
+            if (strlen(ltrim($n, "\x00")) < 256) {
+                throw new \RuntimeException('RSA public key must be at least 2048 bits.');
             }
             $rsaSeq = self::derSequence(self::derInteger($n) . self::derInteger($e));
             $algId  = hex2bin('300d06092a864886f70d0101010500'); // rsaEncryption + NULL
@@ -511,12 +520,20 @@ class WebAuthnService
         $major = $initial >> 5;
         $ai = $initial & 0x1F;
 
-        // Indefinite length items (ai === 31)
+        // Indefinite length items (ai === 31) with strict size/element bounds
         if ($ai === 31) {
             if ($major === 2 || $major === 3) {
                 $out = '';
+                $chunks = 0;
                 while ($offset < $len && ord($bin[$offset]) !== 0xFF) {
-                    $out .= (string)self::cborDecode($bin, $offset, $depth + 1);
+                    if (++$chunks > 1000 || strlen($out) > 65536) {
+                        throw new \RuntimeException('Indefinite CBOR string size limit exceeded.');
+                    }
+                    $part = self::cborDecode($bin, $offset, $depth + 1);
+                    if (!is_string($part)) {
+                        throw new \RuntimeException('Invalid chunk in indefinite CBOR string.');
+                    }
+                    $out .= $part;
                 }
                 if ($offset >= $len) {
                     throw new \RuntimeException('Unterminated indefinite CBOR string.');
@@ -527,6 +544,9 @@ class WebAuthnService
             if ($major === 4) {
                 $arr = [];
                 while ($offset < $len && ord($bin[$offset]) !== 0xFF) {
+                    if (count($arr) >= 1000) {
+                        throw new \RuntimeException('Indefinite CBOR array size limit exceeded.');
+                    }
                     $arr[] = self::cborDecode($bin, $offset, $depth + 1);
                 }
                 if ($offset >= $len) {
@@ -538,8 +558,14 @@ class WebAuthnService
             if ($major === 5) {
                 $map = [];
                 while ($offset < $len && ord($bin[$offset]) !== 0xFF) {
+                    if (count($map) >= 1000) {
+                        throw new \RuntimeException('Indefinite CBOR map size limit exceeded.');
+                    }
                     $k = self::cborDecode($bin, $offset, $depth + 1);
                     $v = self::cborDecode($bin, $offset, $depth + 1);
+                    if (!is_int($k) && !is_string($k)) {
+                        throw new \RuntimeException('CBOR map key must be integer or string.');
+                    }
                     $map[$k] = $v;
                 }
                 if ($offset >= $len) {
@@ -633,6 +659,9 @@ class WebAuthnService
         for ($i = 0; $i < $count; $i++) {
             $k = self::cborDecode($bin, $offset, $depth);
             $v = self::cborDecode($bin, $offset, $depth);
+            if (!is_int($k) && !is_string($k)) {
+                throw new \RuntimeException('CBOR map key must be integer or string.');
+            }
             $out[$k] = $v;
         }
         return $out;

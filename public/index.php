@@ -722,14 +722,20 @@ try {
             $apiKeyOwner = null;
             if ($callerUser === null) {
                 $apiKeyDoc = requirePublicApiKey($clientIp, 'collect');
+                $allowedSchemas = $apiKeyDoc['allowed_schemas'] ?? null;
+                if (is_array($allowedSchemas) && !in_array('confirmations', $allowedSchemas, true)) {
+                    Response::error("API Key is not authorized for 'confirmations'.", 403);
+                }
+                RateLimiter::enforce('confirmations_api', (string)$apiKeyDoc['user_id'], 30, 60, $clientIp);
                 $ownerLive = getLiveUserStatus((string)$apiKeyDoc['user_id']);
+                // NEVER inherit 'admin' privilege from a Public API Key (prevents cross-tenant abuse)
                 $apiKeyOwner = [
                     'sub'      => (string)$apiKeyDoc['user_id'],
-                    'role'     => (string)($ownerLive['role'] ?? 'user'),
+                    'role'     => 'user',
                     'username' => (string)($ownerLive['username'] ?? ''),
                 ];
             } else {
-                RateLimiter::enforce('private_api', $callerUser['sub'], 60, 60, $clientIp);
+                RateLimiter::enforce('confirmations_api', $callerUser['sub'], 30, 60, $clientIp);
             }
             ConfirmationController::create($callerUser, InputSanitizer::readJsonBody(32768, 8), $apiKeyOwner);
         }
@@ -746,22 +752,27 @@ try {
     }
     if ($method === 'POST' && preg_match('#^/confirmations/([a-zA-Z0-9_\-]{4,64})/confirm$#', $path, $m)) {
         $user = requireAuth();
-        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        RateLimiter::enforce('fido2_confirm', $user['sub'], 30, 300, $clientIp);
         ConfirmationController::confirm($user, $m[1], InputSanitizer::readJsonBody(32768, 8));
     }
     if ($method === 'POST' && preg_match('#^/confirmations/([a-zA-Z0-9_\-]{4,64})/decline$#', $path, $m)) {
         $user = requireAuth();
-        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        RateLimiter::enforce('fido2_confirm', $user['sub'], 30, 300, $clientIp);
         ConfirmationController::decline($user, $m[1], InputSanitizer::readJsonBody(8192, 4));
     }
     if ($method === 'GET' && preg_match('#^/confirmations/([a-zA-Z0-9_\-]{4,64})$#', $path, $m)) {
         $callerUser = optionalAuth();
         if ($callerUser === null) {
-            $apiKeyDoc = requirePublicApiKey($clientIp, 'collect');
+            $apiKeyDoc = requirePublicApiKey($clientIp, 'read');
+            $allowedSchemas = $apiKeyDoc['allowed_schemas'] ?? null;
+            if (is_array($allowedSchemas) && !in_array('confirmations', $allowedSchemas, true)) {
+                Response::error("API Key is not authorized for 'confirmations'.", 403);
+            }
             $ownerLive = getLiveUserStatus((string)$apiKeyDoc['user_id']);
+            // NEVER inherit 'admin' privilege from a Public API Key
             $callerUser = [
                 'sub'      => (string)$apiKeyDoc['user_id'],
-                'role'     => (string)($ownerLive['role'] ?? 'user'),
+                'role'     => 'user',
                 'username' => (string)($ownerLive['username'] ?? ''),
             ];
         } else {
@@ -772,6 +783,7 @@ try {
 
     // OAuth 2.0 & OpenID Connect (OIDC) SSO Protocol Endpoints
     if ($method === 'GET' && $path === '/oauth/authorize/context') {
+        RateLimiter::enforce('oauth_authz', $clientIp, 60, 60, $clientIp);
         OAuthController::authorizeContext(optionalAuth());
     }
     if ($method === 'POST' && $path === '/oauth/authorize/approve') {
@@ -780,18 +792,22 @@ try {
         OAuthController::authorizeApprove($user, InputSanitizer::readJsonBody(16384, 4));
     }
     if ($method === 'POST' && $path === '/oauth/authorize/deny') {
+        RateLimiter::enforce('oauth_authz', $clientIp, 60, 60, $clientIp);
         OAuthController::authorizeDeny(InputSanitizer::readJsonBody(16384, 4));
     }
     if ($method === 'POST' && $path === '/oauth/token') {
         OAuthController::token();
     }
     if (($method === 'GET' || $method === 'POST') && $path === '/oauth/userinfo') {
+        RateLimiter::enforce('oauth_userinfo', $clientIp, 120, 60, $clientIp);
         OAuthController::userinfo();
     }
     if ($method === 'POST' && $path === '/oauth/revoke') {
+        RateLimiter::enforce('oauth_revoke', $clientIp, 60, 60, $clientIp);
         OAuthController::revoke();
     }
     if ($method === 'POST' && $path === '/oauth/introspect') {
+        RateLimiter::enforce('oauth_introspect', $clientIp, 60, 60, $clientIp);
         OAuthController::introspect();
     }
 

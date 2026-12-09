@@ -76,7 +76,7 @@
         <div class="space-y-5">
           <div class="flex items-center gap-3.5 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-600 to-sky-500 text-white font-extrabold text-lg flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-              <img x-show="ctx.client.logo_url" :src="ctx.client.logo_url" :alt="ctx.client.name" class="w-full h-full object-cover" />
+              <img x-show="ctx.client.logo_url" :src="ctx.client.logo_url" :alt="ctx.client.name" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
               <span x-show="!ctx.client.logo_url" x-text="(ctx.client.name || 'A').slice(0,2).toUpperCase()"></span>
             </div>
             <div class="min-w-0 flex-1">
@@ -131,7 +131,7 @@
 
             <p class="text-center text-xs text-slate-400">
               Chưa có tài khoản?
-              <a :href="base + '/dashboard/'" target="_blank" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline">Đăng ký miễn phí</a>
+              <a :href="base + '/dashboard/'" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline">Đăng ký miễn phí</a>
             </p>
           </div>
 
@@ -350,6 +350,10 @@
           this.actionError = '';
         },
 
+        isSafeRedirectUrl(url) {
+          return typeof url === 'string' && (/^https:\/\//i.test(url) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(\/|$)/i.test(url));
+        },
+
         async approve() {
           this.busy = true;
           this.actionError = '';
@@ -359,6 +363,7 @@
               method: 'POST',
               body: JSON.stringify(this.params),
             });
+            if (!this.isSafeRedirectUrl(res.redirect_to)) throw new Error('Invalid redirect URL.');
             window.location.href = res.redirect_to;
           } catch (e) {
             this.actionError = e.message;
@@ -374,6 +379,7 @@
               method: 'POST',
               body: JSON.stringify(this.params),
             });
+            if (!this.isSafeRedirectUrl(res.redirect_to)) throw new Error('Invalid redirect URL.');
             window.location.href = res.redirect_to;
           } catch (e) {
             this.actionError = e.message;

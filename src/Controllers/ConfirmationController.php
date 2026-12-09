@@ -174,18 +174,28 @@ class ConfirmationController
         $authPayload = null;
         if ($authType === 'bearer') {
             $tok = trim((string)($auth['token'] ?? ''));
-            if ($tok === '') Response::error('callback.auth.token is required for bearer auth.', 400);
+            if ($tok === '' || preg_match('/[\r\n]/', $tok) || strlen($tok) > 1024) {
+                Response::error('Valid callback.auth.token is required for bearer auth.', 400);
+            }
             $authPayload = ['type' => 'bearer', 'token' => $tok];
         } elseif ($authType === 'basic') {
             $u = trim((string)($auth['username'] ?? ''));
             $p = (string)($auth['password'] ?? '');
-            if ($u === '' || $p === '') Response::error('callback.auth.username and password are required for basic auth.', 400);
+            if ($u === '' || $p === '' || preg_match('/[\r\n:]/', $u) || preg_match('/[\r\n]/', $p)) {
+                Response::error('Valid callback.auth.username and password are required for basic auth.', 400);
+            }
             $authPayload = ['type' => 'basic', 'username' => $u, 'password' => $p];
         } elseif ($authType === 'api_key') {
             $hn = trim((string)($auth['header_name'] ?? 'X-API-Key'));
             $hv = trim((string)($auth['token'] ?? $auth['value'] ?? ''));
-            if (!preg_match('/^[A-Za-z0-9\-_]{1,64}$/', $hn) || $hv === '') {
-                Response::error('callback.auth.header_name and token/value are required for api_key auth.', 400);
+            if (
+                !preg_match('/^[A-Za-z0-9\-_]{1,64}$/', $hn)
+                || in_array(strtolower($hn), WebhookService::FORBIDDEN_CUSTOM_HEADERS, true)
+                || $hv === ''
+                || preg_match('/[\r\n]/', $hv)
+                || strlen($hv) > 1024
+            ) {
+                Response::error('Valid callback.auth.header_name and token/value are required for api_key auth.', 400);
             }
             $authPayload = ['type' => 'api_key', 'header_name' => $hn, 'value' => $hv];
         }
@@ -291,11 +301,20 @@ class ConfirmationController
             }
         }
 
+        $respBuf = '';
+        $maxRespBytes = 16384;
         $ch = curl_init($url);
         $opts = [
             CURLOPT_CUSTOMREQUEST  => $method,
             CURLOPT_POSTFIELDS     => $json,
-            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_WRITEFUNCTION  => static function ($ch, string $chunk) use (&$respBuf, $maxRespBytes): int {
+                $len = strlen($chunk);
+                if (strlen($respBuf) < $maxRespBytes) {
+                    $respBuf .= substr($chunk, 0, $maxRespBytes - strlen($respBuf));
+                }
+                return strlen($respBuf) >= $maxRespBytes && $len > 0 ? 0 : $len;
+            },
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 2,
             CURLOPT_TIMEOUT        => 4,
@@ -308,16 +327,18 @@ class ConfirmationController
         }
 
         curl_setopt_array($ch, $opts);
-        $resp = curl_exec($ch);
+        curl_exec($ch);
+        $errNo = curl_errno($ch);
         $err  = curl_error($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
-        if ($err !== '') {
+        // CURLE_WRITE_ERROR (23) when response exceeded 16KB cap is expected; treat as truncated body
+        if ($err !== '' && $errNo !== CURLE_WRITE_ERROR) {
             return ['sent' => true, 'success' => false, 'http_code' => $code, 'error' => mb_substr($err, 0, 200)];
         }
         $ok = $code >= 200 && $code < 300;
-        $snippet = is_string($resp) ? trim(mb_substr(preg_replace('/\s+/', ' ', $resp) ?? '', 0, 140)) : '';
+        $snippet = trim(mb_substr(preg_replace('/\s+/', ' ', $respBuf) ?? '', 0, 140));
         return [
             'sent'      => true,
             'success'   => $ok,
@@ -399,7 +420,11 @@ class ConfirmationController
         }
 
         $cursor = Database::confirmations()->find($filter, ['limit' => 10]);
+        $t0 = microtime(true);
         foreach ($cursor as $doc) {
+            if ((microtime(true) - $t0) >= 3.5) {
+                break; // Strict wall-clock budget prevents slow callbacks from blocking PHP workers
+            }
             self::finalize($doc, self::STATUS_SYSTEM_DECLINED, 'confirmation_expired');
         }
     }
@@ -436,8 +461,17 @@ class ConfirmationController
         }
 
         $acrValues = trim((string)($body['acr_values'] ?? 'urn:fido2:biometric_or_passcode'));
-        if ($acrValues === '' || strlen($acrValues) > 128) {
-            Response::error('acr_values must be 1-128 chars.', 400);
+        if (!preg_match('/^[a-zA-Z0-9:._\- ]{1,128}$/', $acrValues)) {
+            Response::error('acr_values must be 1-128 safe URN characters [a-zA-Z0-9:._- ].', 400);
+        }
+
+        // Prevent flooding a user's pending confirmation queue
+        $pendingCount = Database::confirmations()->countDocuments([
+            'user_id' => $targetUserId,
+            'status'  => self::STATUS_PENDING,
+        ]);
+        if ($pendingCount >= 20) {
+            Response::error('Too many pending confirmation events for this user (max 20). Please resolve or wait for expiry.', 429);
         }
 
         $title = mb_substr(trim((string)($body['title'] ?? '')), 0, 140);
@@ -666,7 +700,8 @@ class ConfirmationController
                 $remaining
             );
 
-            header('WWW-Authenticate: FIDO2 realm="' . WebAuthnService::resolveRpId() . '", acr_values="' . (string)$doc['acr_values'] . '"');
+            $safeAcr = preg_replace('/[^a-zA-Z0-9:._\- ]/', '', (string)$doc['acr_values']) ?? 'urn:fido2:biometric_or_passcode';
+            header('WWW-Authenticate: FIDO2 realm="' . WebAuthnService::resolveRpId() . '", acr_values="' . $safeAcr . '"');
             Response::json([
                 'error'        => 'FIDO2 passcode / biometric signature required to confirm this event.',
                 'code'         => 'FIDO2_APPROVAL_REQUIRED',

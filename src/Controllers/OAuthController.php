@@ -405,15 +405,32 @@ class OAuthController
     }
 
     /**
-     * Read token endpoint body supporting both application/x-www-form-urlencoded (RFC 6749) and JSON.
+     * Read token endpoint body supporting both application/x-www-form-urlencoded (RFC 6749) and JSON
+     * with strict 32 KB size limit and JSON depth guard.
      */
     private static function readTokenParams(): array
     {
+        $maxBytes = 32768;
         $ct = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
-        $raw = (string)file_get_contents('php://input');
+        $stream = @fopen('php://input', 'rb');
+        $raw = '';
+        if ($stream !== false) {
+            $raw = (string)stream_get_contents($stream, $maxBytes + 1);
+            fclose($stream);
+            if (strlen($raw) > $maxBytes) {
+                self::oauthError('invalid_request', 'Request payload too large.', 413);
+            }
+        }
         if (str_contains($ct, 'application/json')) {
-            $decoded = json_decode($raw, true);
-            return is_array($decoded) ? $decoded : [];
+            if ($raw === '') {
+                return [];
+            }
+            try {
+                $decoded = json_decode($raw, true, 8, JSON_THROW_ON_ERROR);
+                return is_array($decoded) ? $decoded : [];
+            } catch (\JsonException $e) {
+                self::oauthError('invalid_request', 'Invalid JSON body.');
+            }
         }
         if (!empty($_POST)) {
             return $_POST;
@@ -526,8 +543,9 @@ class OAuthController
         if ((string)$codeDoc['client_id'] !== (string)$client['client_id']) {
             self::oauthError('invalid_grant', 'Authorization code was issued to a different client.');
         }
-        if ($redirectUri !== '' && (string)$codeDoc['redirect_uri'] !== $redirectUri) {
-            self::oauthError('invalid_grant', 'redirect_uri mismatch.');
+        // RFC 6749 §4.1.3: redirect_uri MUST be included and MUST match the exact redirect_uri from authorization
+        if ($redirectUri === '' || !hash_equals((string)$codeDoc['redirect_uri'], $redirectUri)) {
+            self::oauthError('invalid_grant', 'Missing or mismatched redirect_uri.');
         }
 
         // Verify PKCE S256 (mandatory if code_challenge was provided or if client is public)
@@ -562,34 +580,47 @@ class OAuthController
 
         $client = self::authenticateClient($creds['client_id'], $creds['client_secret']);
         $hash = hash('sha256', $refreshToken);
+        $clientIdStr = (string)$client['client_id'];
 
-        $tokenDoc = Database::oauthTokens()->findOne(['token_hash' => $hash, 'token_type' => 'refresh']);
-        if (!$tokenDoc || (string)$tokenDoc['client_id'] !== (string)$client['client_id']) {
-            self::oauthError('invalid_grant', 'Invalid refresh_token.');
-        }
+        // Atomic single-use rotation: prevents concurrent TOCTOU bypass of Refresh Token Reuse Detection
+        $tokenDoc = Database::oauthTokens()->findOneAndUpdate(
+            [
+                'token_hash' => $hash,
+                'token_type' => 'refresh',
+                'client_id'  => $clientIdStr,
+                'revoked'    => false,
+            ],
+            ['$set' => ['revoked' => true]],
+            ['returnDocument' => \MongoDB\Operation\FindOneAndUpdate::RETURN_DOCUMENT_BEFORE]
+        );
 
-        // Refresh token reuse detection: if an already-revoked token is replayed, revoke entire family!
-        if (!empty($tokenDoc['revoked'])) {
-            if (!empty($tokenDoc['family_id'])) {
-                Database::oauthTokens()->updateMany(
-                    ['family_id' => (string)$tokenDoc['family_id']],
-                    ['$set' => ['revoked' => true]]
-                );
-            }
-            SecurityLogger::log('brute_force', ClientIp::get(), [
-                'reason'    => 'oauth_refresh_token_reuse',
-                'client_id' => (string)$client['client_id'],
+        if (!$tokenDoc) {
+            // Check if an already-revoked token is being replayed -> revoke entire token family!
+            $existing = Database::oauthTokens()->findOne([
+                'token_hash' => $hash,
+                'token_type' => 'refresh',
+                'client_id'  => $clientIdStr,
             ]);
-            self::oauthError('invalid_grant', 'Refresh token has been revoked.');
+            if ($existing && !empty($existing['revoked'])) {
+                if (!empty($existing['family_id'])) {
+                    Database::oauthTokens()->updateMany(
+                        ['family_id' => (string)$existing['family_id']],
+                        ['$set' => ['revoked' => true]]
+                    );
+                }
+                SecurityLogger::log('brute_force', ClientIp::get(), [
+                    'reason'    => 'oauth_refresh_token_reuse',
+                    'client_id' => $clientIdStr,
+                ]);
+                self::oauthError('invalid_grant', 'Refresh token has been revoked.');
+            }
+            self::oauthError('invalid_grant', 'Invalid refresh_token.');
         }
 
         $expTs = isset($tokenDoc['expires_at']) ? $tokenDoc['expires_at']->toDateTime()->getTimestamp() : 0;
         if ($expTs > 0 && time() > $expTs) {
             self::oauthError('invalid_grant', 'Refresh token has expired.');
         }
-
-        // Rotate: mark old refresh token as revoked atomically
-        Database::oauthTokens()->updateOne(['_id' => $tokenDoc['_id']], ['$set' => ['revoked' => true]]);
 
         $userId = (string)$tokenDoc['user_id'];
         $userDoc = Database::users()->findOne(['_id' => new ObjectId($userId)]);
@@ -760,12 +791,16 @@ class OAuthController
     }
 
     /**
-     * POST /oauth/revoke (RFC 7009)
+     * POST /oauth/revoke (RFC 7009 — enforces client authentication & token ownership)
      */
     public static function revoke(): void
     {
         self::applyPublicCors();
         $params = self::readTokenParams();
+        $creds = self::extractClientCredentials($params);
+        $client = self::authenticateClient($creds['client_id'], $creds['client_secret'], false);
+        $clientIdStr = (string)$client['client_id'];
+
         $token = trim((string)($params['token'] ?? ''));
         if ($token === '') {
             Response::json(['revoked' => true]);
@@ -773,12 +808,12 @@ class OAuthController
 
         if (str_starts_with($token, 'rt_')) {
             Database::oauthTokens()->updateOne(
-                ['token_hash' => hash('sha256', $token)],
+                ['token_hash' => hash('sha256', $token), 'client_id' => $clientIdStr],
                 ['$set' => ['revoked' => true]]
             );
         } else {
             $claims = OidcKeyService::verifyJwt($token);
-            if ($claims && !empty($claims['jti'])) {
+            if ($claims && !empty($claims['jti']) && (string)($claims['aud'] ?? '') === $clientIdStr) {
                 TokenRevocation::revokeToken((string)$claims['jti'], (int)($claims['exp'] ?? (time() + 3600)));
             }
         }
@@ -810,6 +845,10 @@ class OAuthController
             if ($exp > 0 && time() > $exp) {
                 Response::json(['active' => false]);
             }
+            $owner = AuthController::getLiveUserStatus((string)$doc['user_id']);
+            if (!$owner || ($owner['status'] ?? 'active') !== 'active') {
+                Response::json(['active' => false]);
+            }
             Response::json([
                 'active'     => true,
                 'token_type' => 'refresh_token',
@@ -825,18 +864,29 @@ class OAuthController
             Response::json(['active' => false]);
         }
         $jti = isset($claims['jti']) ? (string)$claims['jti'] : null;
+        $iat = (int)($claims['iat'] ?? 0);
+        $sub = (string)($claims['sub'] ?? '');
         if (TokenRevocation::isTokenRevoked($jti)) {
             Response::json(['active' => false]);
+        }
+        if (($claims['token_use'] ?? '') !== 'client_credentials') {
+            if ($sub === '' || TokenRevocation::isIssuedBeforeInvalidation($sub, $iat, $jti)) {
+                Response::json(['active' => false]);
+            }
+            $owner = AuthController::getLiveUserStatus($sub);
+            if (!$owner || ($owner['status'] ?? 'active') !== 'active') {
+                Response::json(['active' => false]);
+            }
         }
 
         Response::json([
             'active'     => true,
             'token_type' => 'Bearer',
-            'sub'        => (string)($claims['sub'] ?? ''),
+            'sub'        => $sub,
             'client_id'  => (string)($claims['aud'] ?? ''),
             'scope'      => (string)($claims['scope'] ?? ''),
             'iss'        => (string)($claims['iss'] ?? ''),
-            'iat'        => (int)($claims['iat'] ?? 0),
+            'iat'        => $iat,
             'exp'        => (int)($claims['exp'] ?? 0),
         ]);
     }

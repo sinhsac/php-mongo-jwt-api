@@ -23,7 +23,7 @@ class GeoIpService
     {
         $dir = dirname(__DIR__, 2) . '/storage/cache/geoip';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir;
     }
@@ -34,7 +34,7 @@ class GeoIpService
         $shard = substr($hash, 0, 2);
         $dir = self::cacheDir() . '/' . $shard;
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir . '/' . $hash . '.json';
     }
@@ -56,6 +56,9 @@ class GeoIpService
      */
     public static function fromProxyHeaders(): array
     {
+        if (!ClientIp::isFromTrustedProxy()) {
+            return [];
+        }
         $countryCode = strtoupper(trim((string)($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
         if ($countryCode === '' || strlen($countryCode) !== 2 || in_array($countryCode, ['XX', 'T1'], true)) {
             return [];
@@ -216,6 +219,7 @@ class GeoIpService
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => $payload,
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 2,
             CURLOPT_TIMEOUT        => 4,
             CURLOPT_HTTPHEADER     => [
@@ -288,6 +292,7 @@ class GeoIpService
         $ch = curl_init('https://ipwho.is/' . rawurlencode($ip));
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 2,
             CURLOPT_TIMEOUT        => 3,
             CURLOPT_HTTPHEADER     => [

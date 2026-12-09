@@ -26,7 +26,7 @@ class OidcKeyService
     {
         $dir = dirname(__DIR__, 2) . '/storage/cache';
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
+            @mkdir($dir, 0750, true);
         }
         return $dir . '/oidc_jwks.json';
     }

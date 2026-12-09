@@ -184,6 +184,8 @@ class AdminController
         Database::oauthCodes()->deleteMany(['user_id' => $id]);
         Database::oauthTokens()->deleteMany(['user_id' => $id]);
         Database::oauthConsents()->deleteMany(['user_id' => $id]);
+        Database::approvals()->deleteMany(['user_id' => $id]);
+        Database::confirmations()->deleteMany(['user_id' => $id]);
         self::invalidateUserStatusCache($id);
         QuotaService::invalidateResourceCounts($id);
         TokenRevocation::invalidateUserTokens($id, time() + 86400);

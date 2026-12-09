@@ -53,6 +53,13 @@ class ClientIp
         return self::normalize($remote);
     }
 
+    public static function isFromTrustedProxy(): bool
+    {
+        $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+        $trusted = Config::get('trusted_proxies', []);
+        return is_array($trusted) && !empty($trusted) && self::isTrustedProxy($remote, $trusted);
+    }
+
     private static function normalize(string $ip): string
     {
         return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
