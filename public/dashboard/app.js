@@ -334,10 +334,15 @@ function app() {
     editingWebhookId: null,
     webhookForm: {
       name: '',
-      type: 'http',
+      type: 'slack',
       url: '',
+      http_method: 'POST',
+      custom_headers: [],
+      payload_template: '',
+      lark_secret: '',
       telegram_bot_token: '',
       telegram_chat_id: '',
+      events: ['document.created'],
       schemasText: '',
     },
     webhookError: '',
@@ -2057,7 +2062,28 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
       this.toast(`Đã tải xuống tệp .${ext}`);
     },
 
-    // ---------- Webhooks & Telegram Alerts ----------
+    // ---------- Webhooks & Multi-Provider Integrations ----------
+    webhookProviders: [
+      { id: 'telegram',    label: 'Telegram',      short: 'Telegram',    badge: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',             placeholder: '', hint: 'Nhận cảnh báo tức thì qua Telegram Bot API (HTML format).' },
+      { id: 'slack',       label: 'Slack',         short: 'Slack',       badge: 'bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-950/70 dark:text-fuchsia-300', placeholder: 'https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXX', hint: 'Slack App → Incoming Webhooks → Copy URL (tự động gửi Block Kit đẹp).' },
+      { id: 'discord',     label: 'Discord',       short: 'Discord',     badge: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300',  placeholder: 'https://discord.com/api/webhooks/123456789/xxxxxxxx', hint: 'Channel Settings → Integrations → Webhooks (tự động gửi Rich Embed).' },
+      { id: 'teams',       label: 'MS Teams',      short: 'MS Teams',    badge: 'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300',  placeholder: 'https://prod-xx.westus.logic.azure.com:443/workflows/...', hint: 'Hỗ trợ Microsoft Teams Workflows (Power Automate) với Adaptive Card 1.4.' },
+      { id: 'lark',        label: 'Lark / Feishu', short: 'Lark',        badge: 'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300',          placeholder: 'https://open.larksuite.com/open-apis/bot/v2/hook/xxxxxxxx', hint: 'Group Settings → Bots → Custom Bot (Interactive Card + tùy chọn chữ ký HMAC).' },
+      { id: 'google_chat', label: 'Google Chat',   short: 'Google Chat', badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300', placeholder: 'https://chat.googleapis.com/v1/spaces/XXXX/messages?key=...', hint: 'Google Chat Space → Apps & integrations → Webhooks.' },
+      { id: 'http',        label: 'HTTP Custom',   short: 'HTTP',        badge: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',      placeholder: 'https://api.partner.com/v1/webhooks/ingest', hint: 'Đấu nối mọi bên thứ 3 (CRM, ERP, n8n, Zapier, Make, Zalo OA...) với Custom Headers & JSON Template.' },
+    ],
+
+    webhookProviderMeta(type) {
+      return this.webhookProviders.find((p) => p.id === type) || this.webhookProviders[this.webhookProviders.length - 1];
+    },
+
+    webhookBadgeLabel(w) {
+      if (w.type === 'http') {
+        return 'HTTP ' + (w.http_method || 'POST');
+      }
+      return this.webhookProviderMeta(w.type).label;
+    },
+
     async loadWebhooks() {
       try {
         const res = await this.api('/webhooks');
@@ -2083,22 +2109,80 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
           name: existing.name,
           type: existing.type || 'http',
           url: existing.url || '',
+          http_method: existing.http_method || 'POST',
+          custom_headers: Array.isArray(existing.custom_headers)
+            ? existing.custom_headers.map((h) => ({ key: h.key || '', value: h.value || '', sensitive: !!h.sensitive }))
+            : [],
+          payload_template: existing.payload_template || '',
+          lark_secret: '',
           telegram_bot_token: '',
           telegram_chat_id: existing.telegram_chat_id || '',
+          events: Array.isArray(existing.events) && existing.events.length ? [...existing.events] : ['document.created'],
           schemasText: Array.isArray(existing.schemas) ? existing.schemas.join(', ') : '',
         };
       } else {
         this.editingWebhookId = null;
         this.webhookForm = {
           name: '',
-          type: 'telegram',
+          type: 'slack',
           url: '',
+          http_method: 'POST',
+          custom_headers: [],
+          payload_template: '',
+          lark_secret: '',
           telegram_bot_token: '',
           telegram_chat_id: '',
+          events: ['document.created'],
           schemasText: '',
         };
       }
       this.webhookModal = true;
+    },
+
+    toggleWebhookEvent(ev) {
+      const idx = this.webhookForm.events.indexOf(ev);
+      if (idx >= 0) {
+        if (this.webhookForm.events.length > 1) {
+          this.webhookForm.events.splice(idx, 1);
+        }
+      } else {
+        this.webhookForm.events.push(ev);
+      }
+    },
+
+    addWebhookHeader(key = '', value = '') {
+      if (this.webhookForm.custom_headers.length >= 10) {
+        this.toast('Tối đa 10 Custom Headers', 'warning');
+        return;
+      }
+      this.webhookForm.custom_headers.push({ key, value, sensitive: false });
+    },
+
+    removeWebhookHeader(idx) {
+      this.webhookForm.custom_headers.splice(idx, 1);
+    },
+
+    insertWebhookTemplateSample(kind = 'crm') {
+      if (kind === 'crm') {
+        this.webhookForm.payload_template = JSON.stringify({
+          event: '{{event}}',
+          collection: '{{schema}}',
+          record_id: '{{document_id}}',
+          summary: '{{summary}}',
+          payload: '{{data_raw}}',
+          sent_at: '{{timestamp}}',
+        }, null, 2);
+      } else if (kind === 'chat') {
+        this.webhookForm.payload_template = JSON.stringify({
+          text: '[{{event}}] {{schema}} (#{{document_id}}): {{data_json}}',
+        }, null, 2);
+      } else {
+        this.webhookForm.payload_template = '';
+      }
+    },
+
+    appendTemplateToken(token) {
+      this.copyText(token, `Đã chép biến ${token}`);
     },
 
     async saveWebhook() {
@@ -2108,6 +2192,7 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
       const body = {
         name: this.webhookForm.name,
         type: this.webhookForm.type,
+        events: this.webhookForm.events.length ? this.webhookForm.events : ['document.created'],
         schemas: schemas.length ? schemas : null,
       };
       if (this.webhookForm.type === 'telegram') {
@@ -2115,6 +2200,15 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
         body.telegram_chat_id = this.webhookForm.telegram_chat_id.trim();
       } else {
         body.url = this.webhookForm.url.trim();
+        if (this.webhookForm.type === 'http') {
+          body.http_method = this.webhookForm.http_method || 'POST';
+          body.custom_headers = (this.webhookForm.custom_headers || [])
+            .filter((h) => h.key && h.key.trim())
+            .map((h) => ({ key: h.key.trim(), value: (h.value || '').trim() }));
+          body.payload_template = (this.webhookForm.payload_template || '').trim();
+        } else if (this.webhookForm.type === 'lark' && this.webhookForm.lark_secret.trim()) {
+          body.lark_secret = this.webhookForm.lark_secret.trim();
+        }
       }
 
       try {
@@ -2129,7 +2223,7 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
           } else {
             this.webhookModal = false;
           }
-          this.toast('Đã tạo kênh cảnh báo mới!');
+          this.toast('Đã tạo kênh tích hợp mới!');
         }
         this.loadWebhooks();
         this.loadSummary();

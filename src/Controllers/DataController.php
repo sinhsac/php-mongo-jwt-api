@@ -580,6 +580,17 @@ class DataController
         if (!$result) {
             Response::error('Document not found', 404);
         }
+
+        WebhookService::dispatchDocumentEvent(
+            $user['sub'],
+            'document.updated',
+            $schema,
+            (string)$result['_id'],
+            is_array($result['data'] ?? null) ? $result['data'] : [],
+            'private_api',
+            $projectId
+        );
+
         Response::json(['message' => 'Updated', 'data' => self::formatDoc($result)]);
     }
 
@@ -597,11 +608,26 @@ class DataController
             ['_id' => $oid, 'user_id' => $user['sub'], 'schema' => $schema],
             ProjectController::projectFilter($projectId)
         );
+        $existing = Database::documents()->findOne($filter);
+        if (!$existing) {
+            Response::error('Document not found', 404);
+        }
         $result = Database::documents()->deleteOne($filter);
         if ($result->getDeletedCount() === 0) {
             Response::error('Document not found', 404);
         }
         QuotaService::adjustResourceCount($user['sub'], 'documents', -1);
+
+        WebhookService::dispatchDocumentEvent(
+            $user['sub'],
+            'document.deleted',
+            $schema,
+            (string)$existing['_id'],
+            is_array($existing['data'] ?? null) ? $existing['data'] : [],
+            'private_api',
+            $projectId
+        );
+
         Response::json(['message' => 'Deleted']);
     }
 }

@@ -8,19 +8,43 @@ use App\Database;
 use MongoDB\BSON\UTCDateTime;
 
 /**
- * SSRF-hardened Webhook & Telegram Alert Dispatcher.
+ * SSRF-hardened Multi-Provider Webhook & Alert Dispatcher.
+ *
+ * Supported providers:
+ * - http        : Generic HTTP POST/PUT/PATCH with HMAC-SHA256 signature, encrypted Custom Headers & JSON Payload Template
+ * - telegram    : Telegram Bot API (HTML formatted)
+ * - slack       : Slack Incoming Webhook (Block Kit + text fallback)
+ * - discord     : Discord Webhook (Rich Embed)
+ * - teams       : Microsoft Teams / Power Automate (Adaptive Card 1.4)
+ * - lark        : Lark / Feishu Custom Bot (Interactive Card + optional HMAC signature)
+ * - google_chat : Google Chat Incoming Webhook
+ *
+ * Security guarantees:
  * - Pins resolved public IP into cURL via CURLOPT_RESOLVE (blocks DNS Rebinding SSRF)
  * - Blocks private, loopback, link-local, metadata, and IPv6-mapped IPv4 ranges
  * - Enforces per-event 3.5s total wall-clock budget to prevent slow-tarpit worker exhaustion DoS
  * - Scopes webhooks strictly to the active project_id
- * - Transparently decrypts AES-256-GCM webhook secrets & Telegram bot tokens
+ * - Transparently decrypts AES-256-GCM webhook secrets, custom headers & Telegram/Lark secrets
  */
 class WebhookService
 {
-    private const MAX_HOOKS_PER_EVENT    = 5;
-    private const CONNECT_TIMEOUT_SEC    = 1;
-    private const TOTAL_TIMEOUT_SEC      = 2;
-    private const DISPATCH_BUDGET_SEC    = 3.5;
+    private const MAX_HOOKS_PER_EVENT = 5;
+    private const CONNECT_TIMEOUT_SEC = 1;
+    private const TOTAL_TIMEOUT_SEC   = 2;
+    private const DISPATCH_BUDGET_SEC = 3.5;
+
+    public const FORBIDDEN_CUSTOM_HEADERS = [
+        'host',
+        'content-length',
+        'transfer-encoding',
+        'connection',
+        'keep-alive',
+        'te',
+        'trailer',
+        'upgrade',
+        'proxy-authorization',
+        'proxy-connection',
+    ];
 
     /**
      * Check if a single IPv4 or IPv6 (including IPv4-mapped IPv6 ::ffff:a.b.c.d) is strictly public.
@@ -51,7 +75,7 @@ class WebhookService
     public static function validateAndResolvePublicUrl(string $url): array
     {
         $url = trim($url);
-        if (strlen($url) > 512 || !filter_var($url, FILTER_VALIDATE_URL)) {
+        if (strlen($url) > 1024 || !filter_var($url, FILTER_VALIDATE_URL)) {
             return ['error' => 'Invalid URL format.', 'host' => '', 'port' => 0, 'ip' => ''];
         }
 
@@ -141,6 +165,38 @@ class WebhookService
         return (string)($hook['telegram_bot_token'] ?? '');
     }
 
+    public static function resolveLarkSecret(array $hook): string
+    {
+        if (!empty($hook['lark_secret_enc'])) {
+            return MailerService::decryptSecret((string)$hook['lark_secret_enc']);
+        }
+        return '';
+    }
+
+    /**
+     * Decrypt custom HTTP headers stored as AES-256-GCM JSON map.
+     *
+     * @return array<string, string>
+     */
+    public static function resolveCustomHeaders(array $hook): array
+    {
+        if (!empty($hook['custom_headers_enc'])) {
+            $raw = MailerService::decryptSecret((string)$hook['custom_headers_enc']);
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $out = [];
+                foreach ($decoded as $k => $v) {
+                    $k = trim((string)$k);
+                    if ($k !== '' && is_scalar($v)) {
+                        $out[$k] = (string)$v;
+                    }
+                }
+                return $out;
+            }
+        }
+        return [];
+    }
+
     /**
      * Dispatch all matching active webhooks for a user's document event within a strict time budget.
      */
@@ -204,7 +260,7 @@ class WebhookService
     }
 
     /**
-     * Execute a single webhook or Telegram delivery and log the outcome.
+     * Execute a single webhook / chat provider delivery and log the outcome.
      */
     public static function deliver(array $hook, array $payload): array
     {
@@ -212,11 +268,15 @@ class WebhookService
         $t0 = microtime(true);
         $deliveryId = bin2hex(random_bytes(8));
 
-        if ($type === 'telegram') {
-            $result = self::sendTelegram($hook, $payload);
-        } else {
-            $result = self::sendHttp($hook, $payload, $deliveryId);
-        }
+        $result = match ($type) {
+            'telegram'    => self::sendTelegram($hook, $payload),
+            'slack'       => self::sendSlack($hook, $payload),
+            'discord'     => self::sendDiscord($hook, $payload),
+            'teams'       => self::sendTeams($hook, $payload),
+            'lark'        => self::sendLark($hook, $payload),
+            'google_chat' => self::sendGoogleChat($hook, $payload),
+            default       => self::sendHttp($hook, $payload, $deliveryId),
+        };
 
         $durationMs = (int)round((microtime(true) - $t0) * 1000);
 
@@ -251,35 +311,133 @@ class WebhookService
         return array_merge($result, ['duration_ms' => $durationMs]);
     }
 
-    private static function sendHttp(array $hook, array $payload, string $deliveryId): array
+    /**
+     * Render a custom JSON payload template with safe token interpolation.
+     *
+     * Supported tokens:
+     * - {{event}}, {{project_id}}, {{schema}}, {{document_id}}, {{source}}, {{timestamp}}, {{summary}}
+     * - {{data.field}} / {{data.nested.field}} (dot-path lookup in payload.data)
+     * - {{data_json}} (JSON string of data)
+     * - {{data_raw}}  (raw JSON object when placed unquoted as a JSON value, e.g. "record": {{data_raw}})
+     */
+    public static function renderPayloadTemplate(string $template, array $payload): string
     {
-        $url = (string)($hook['url'] ?? '');
-        $resolved = self::validateAndResolvePublicUrl($url);
-        if ($resolved['error'] !== null) {
-            return ['success' => false, 'status_code' => 0, 'error' => 'Blocked: ' . $resolved['error']];
+        $template = trim($template);
+        if ($template === '') {
+            return (string)json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
 
-        $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $secret = self::resolveSecret($hook);
-        $sig = hash_hmac('sha256', (string)$json, $secret);
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $dataJson = (string)json_encode(
+            empty($data) ? new \stdClass() : $data,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        $summary = sprintf(
+            '[%s] %s (%s) #%s',
+            (string)($payload['event'] ?? 'event'),
+            (string)($payload['schema'] ?? 'unknown'),
+            (string)($payload['source'] ?? 'api'),
+            (string)($payload['document_id'] ?? '')
+        );
+
+        $lookupToken = static function (string $expr) use ($payload, $data, $dataJson, $summary): array {
+            $expr = trim($expr);
+            if ($expr === 'data_raw') {
+                return ['raw' => true, 'value' => $dataJson];
+            }
+            if ($expr === 'data_json') {
+                return ['raw' => false, 'value' => $dataJson];
+            }
+            if ($expr === 'summary') {
+                return ['raw' => false, 'value' => $summary];
+            }
+            if (in_array($expr, ['event', 'project_id', 'schema', 'document_id', 'source', 'timestamp'], true)) {
+                return ['raw' => false, 'value' => (string)($payload[$expr] ?? '')];
+            }
+            if (str_starts_with($expr, 'data.')) {
+                $path = explode('.', substr($expr, 5));
+                $cur = $data;
+                foreach ($path as $seg) {
+                    if (is_array($cur) && array_key_exists($seg, $cur)) {
+                        $cur = $cur[$seg];
+                    } else {
+                        return ['raw' => false, 'value' => ''];
+                    }
+                }
+                if (is_scalar($cur)) {
+                    return ['raw' => false, 'value' => is_bool($cur) ? ($cur ? 'true' : 'false') : (string)$cur];
+                }
+                if ($cur === null) {
+                    return ['raw' => false, 'value' => ''];
+                }
+                return ['raw' => false, 'value' => (string)json_encode($cur, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
+            }
+            return ['raw' => false, 'value' => ''];
+        };
+
+        // 1. Replace quoted placeholders that represent raw JSON objects: "{{data_raw}}" -> {...}
+        $rendered = preg_replace_callback('/"\{\{\s*(data_raw)\s*\}\}"/', static function () use ($dataJson): string {
+            return $dataJson;
+        }, $template) ?? $template;
+
+        // 2. Replace placeholders inside JSON string literals safely (escape quotes/newlines/backslashes)
+        //    and unquoted placeholders (e.g., {{data_raw}}) directly.
+        $rendered = preg_replace_callback('/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/', static function (array $m) use ($lookupToken): string {
+            $resolved = $lookupToken($m[1]);
+            if ($resolved['raw']) {
+                return $resolved['value'];
+            }
+            // JSON-escape inner string content (strip surrounding quotes from json_encode)
+            $encoded = (string)json_encode($resolved['value'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return substr($encoded, 1, -1);
+        }, $rendered) ?? $rendered;
+
+        return $rendered;
+    }
+
+    /**
+     * Format data preview JSON truncated to a safe max character length for chat providers.
+     */
+    private static function prettyData(array $payload, int $maxLen = 1200): string
+    {
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        if (empty($data)) {
+            return '{}';
+        }
+        $pretty = (string)json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (mb_strlen($pretty) > $maxLen) {
+            return mb_substr($pretty, 0, $maxLen) . "\n...";
+        }
+        return $pretty;
+    }
+
+    /**
+     * Shared SSRF-hardened, DNS-pinned HTTP delivery helper.
+     */
+    private static function sendPinnedHttp(
+        string $url,
+        string $body,
+        string $method = 'POST',
+        array $headers = []
+    ): array {
+        $resolved = self::validateAndResolvePublicUrl($url);
+        if ($resolved['error'] !== null) {
+            return ['success' => false, 'status_code' => 0, 'error' => 'Blocked: ' . $resolved['error'], 'body' => ''];
+        }
+
+        $method = in_array(strtoupper($method), ['POST', 'PUT', 'PATCH'], true) ? strtoupper($method) : 'POST';
 
         $ch = curl_init($url);
         $opts = [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $json,
+            CURLOPT_CUSTOMREQUEST  => $method,
+            CURLOPT_POSTFIELDS     => $body,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false, // SSRF protection: no redirects
             CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT_SEC,
             CURLOPT_TIMEOUT        => self::TOTAL_TIMEOUT_SEC,
             CURLOPT_MAXREDIRS      => 0,
             CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_HTTPHEADER     => [
-                'Content-Type: application/json',
-                'User-Agent: DynamicAPI-Webhook/2.0',
-                'X-Webhook-Event: ' . ($payload['event'] ?? 'document.created'),
-                'X-Webhook-Delivery: ' . $deliveryId,
-                'X-Webhook-Signature: sha256=' . $sig,
-            ],
+            CURLOPT_HTTPHEADER     => $headers,
         ];
 
         // Pin exact resolved public IP into cURL to eliminate DNS Rebinding TOCTOU SSRF
@@ -288,19 +446,359 @@ class WebhookService
         }
 
         curl_setopt_array($ch, $opts);
-        curl_exec($ch);
-        $err = curl_error($ch);
+        $resp = curl_exec($ch);
+        $err  = curl_error($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
 
         if ($err !== '') {
-            return ['success' => false, 'status_code' => $code, 'error' => mb_substr($err, 0, 200)];
+            return ['success' => false, 'status_code' => $code, 'error' => mb_substr($err, 0, 200), 'body' => ''];
         }
+        $respStr = is_string($resp) ? $resp : '';
         $ok = $code >= 200 && $code < 300;
+        $errDetail = null;
+        if (!$ok) {
+            $snippet = trim(mb_substr(preg_replace('/\s+/', ' ', $respStr) ?? '', 0, 140));
+            $errDetail = "HTTP {$code}" . ($snippet !== '' ? ": {$snippet}" : '');
+        }
         return [
             'success'     => $ok,
             'status_code' => $code,
-            'error'       => $ok ? null : "Remote returned HTTP {$code}",
+            'error'       => $errDetail,
+            'body'        => $respStr,
+        ];
+    }
+
+    private static function sendHttp(array $hook, array $payload, string $deliveryId): array
+    {
+        $url = (string)($hook['url'] ?? '');
+        $method = strtoupper((string)($hook['http_method'] ?? 'POST'));
+        if (!in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
+            $method = 'POST';
+        }
+
+        $template = trim((string)($hook['payload_template'] ?? ''));
+        $json = $template !== ''
+            ? self::renderPayloadTemplate($template, $payload)
+            : (string)json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $secret = self::resolveSecret($hook);
+        $sig = hash_hmac('sha256', $json, $secret);
+
+        $customHeaders = self::resolveCustomHeaders($hook);
+        $hasContentType = false;
+        $headerLines = [
+            'User-Agent: DynamicAPI-Webhook/3.0',
+            'X-Webhook-Event: ' . ($payload['event'] ?? 'document.created'),
+            'X-Webhook-Delivery: ' . $deliveryId,
+            'X-Webhook-Signature: sha256=' . $sig,
+        ];
+
+        foreach ($customHeaders as $hk => $hv) {
+            $cleanKey = preg_replace('/[\r\n:]/', '', trim($hk)) ?? '';
+            $cleanVal = preg_replace('/[\r\n]/', '', trim($hv)) ?? '';
+            if ($cleanKey === '' || in_array(strtolower($cleanKey), self::FORBIDDEN_CUSTOM_HEADERS, true)) {
+                continue;
+            }
+            if (strtolower($cleanKey) === 'content-type') {
+                $hasContentType = true;
+            }
+            $headerLines[] = "{$cleanKey}: {$cleanVal}";
+        }
+        if (!$hasContentType) {
+            array_unshift($headerLines, 'Content-Type: application/json');
+        }
+
+        $res = self::sendPinnedHttp($url, $json, $method, $headerLines);
+        return [
+            'success'     => $res['success'],
+            'status_code' => $res['status_code'],
+            'error'       => $res['error'],
+        ];
+    }
+
+    /**
+     * Slack Incoming Webhook (Block Kit + text fallback).
+     */
+    private static function sendSlack(array $hook, array $payload): array
+    {
+        $url = (string)($hook['url'] ?? '');
+        $event     = (string)($payload['event'] ?? 'document.created');
+        $schema    = (string)($payload['schema'] ?? 'unknown');
+        $projectId = (string)($payload['project_id'] ?? 'default');
+        $source    = (string)($payload['source'] ?? 'api');
+        $docId     = (string)($payload['document_id'] ?? '');
+        $ts        = (string)($payload['timestamp'] ?? gmdate('c'));
+        $pretty    = self::prettyData($payload, 1500);
+
+        $body = (string)json_encode([
+            'text'   => "[{$event}] Schema: {$schema} (project: {$projectId}, source: {$source})",
+            'blocks' => [
+                [
+                    'type' => 'header',
+                    'text' => [
+                        'type'  => 'plain_text',
+                        'text'  => "Dynamic API • {$event}",
+                        'emoji' => true,
+                    ],
+                ],
+                [
+                    'type'   => 'section',
+                    'fields' => [
+                        ['type' => 'mrkdwn', 'text' => "*Schema:*\n`{$schema}`"],
+                        ['type' => 'mrkdwn', 'text' => "*Project:*\n`{$projectId}`"],
+                        ['type' => 'mrkdwn', 'text' => "*Source:*\n`{$source}`"],
+                        ['type' => 'mrkdwn', 'text' => "*Document ID:*\n`{$docId}`"],
+                    ],
+                ],
+                [
+                    'type' => 'section',
+                    'text' => [
+                        'type' => 'mrkdwn',
+                        'text' => "```\n{$pretty}\n```",
+                    ],
+                ],
+                [
+                    'type'     => 'context',
+                    'elements' => [
+                        ['type' => 'mrkdwn', 'text' => "Timestamp: `{$ts}`"],
+                    ],
+                ],
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $res = self::sendPinnedHttp($url, $body, 'POST', [
+            'Content-Type: application/json',
+            'User-Agent: DynamicAPI-Webhook/3.0',
+        ]);
+        return [
+            'success'     => $res['success'],
+            'status_code' => $res['status_code'],
+            'error'       => $res['error'],
+        ];
+    }
+
+    /**
+     * Discord Incoming Webhook (Rich Embed).
+     */
+    private static function sendDiscord(array $hook, array $payload): array
+    {
+        $url = (string)($hook['url'] ?? '');
+        $event     = (string)($payload['event'] ?? 'document.created');
+        $schema    = (string)($payload['schema'] ?? 'unknown');
+        $projectId = (string)($payload['project_id'] ?? 'default');
+        $source    = (string)($payload['source'] ?? 'api');
+        $docId     = (string)($payload['document_id'] ?? '');
+        $ts        = (string)($payload['timestamp'] ?? gmdate('c'));
+        $pretty    = self::prettyData($payload, 950); // Discord embed field max 1024 chars
+
+        $color = match ($event) {
+            'document.created' => 0x10B981, // emerald
+            'document.updated' => 0xF59E0B, // amber
+            'document.deleted' => 0xEF4444, // rose
+            default            => 0x4F46E5, // indigo
+        };
+
+        $body = (string)json_encode([
+            'username' => 'Dynamic API',
+            'embeds'   => [[
+                'title'     => "Dynamic API • {$event}",
+                'color'     => $color,
+                'fields'    => [
+                    ['name' => 'Schema',  'value' => "`{$schema}`",    'inline' => true],
+                    ['name' => 'Project', 'value' => "`{$projectId}`", 'inline' => true],
+                    ['name' => 'Source',  'value' => "`{$source}`",    'inline' => true],
+                    ['name' => 'Data',    'value' => "```json\n{$pretty}\n```", 'inline' => false],
+                ],
+                'footer'    => ['text' => "ID: {$docId}"],
+                'timestamp' => $ts,
+            ]],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $res = self::sendPinnedHttp($url, $body, 'POST', [
+            'Content-Type: application/json',
+            'User-Agent: DynamicAPI-Webhook/3.0',
+        ]);
+        return [
+            'success'     => $res['success'],
+            'status_code' => $res['status_code'],
+            'error'       => $res['error'],
+        ];
+    }
+
+    /**
+     * Microsoft Teams / Power Automate Workflows Webhook (Adaptive Card 1.4).
+     */
+    private static function sendTeams(array $hook, array $payload): array
+    {
+        $url = (string)($hook['url'] ?? '');
+        $event     = (string)($payload['event'] ?? 'document.created');
+        $schema    = (string)($payload['schema'] ?? 'unknown');
+        $projectId = (string)($payload['project_id'] ?? 'default');
+        $source    = (string)($payload['source'] ?? 'api');
+        $docId     = (string)($payload['document_id'] ?? '');
+        $ts        = (string)($payload['timestamp'] ?? gmdate('c'));
+        $pretty    = self::prettyData($payload, 1400);
+
+        $body = (string)json_encode([
+            'type'        => 'message',
+            'attachments' => [[
+                'contentType' => 'application/vnd.microsoft.card.adaptive',
+                'contentUrl'  => null,
+                'content'     => [
+                    '$schema' => 'http://adaptivecards.io/schemas/adaptive-card.json',
+                    'type'    => 'AdaptiveCard',
+                    'version' => '1.4',
+                    'body'    => [
+                        [
+                            'type'   => 'TextBlock',
+                            'text'   => "Dynamic API • {$event}",
+                            'weight' => 'Bolder',
+                            'size'   => 'Medium',
+                            'wrap'   => true,
+                        ],
+                        [
+                            'type'  => 'FactSet',
+                            'facts' => [
+                                ['title' => 'Schema',      'value' => $schema],
+                                ['title' => 'Project',     'value' => $projectId],
+                                ['title' => 'Source',      'value' => $source],
+                                ['title' => 'Document ID', 'value' => $docId],
+                                ['title' => 'Timestamp',   'value' => $ts],
+                            ],
+                        ],
+                        [
+                            'type'     => 'TextBlock',
+                            'text'     => $pretty,
+                            'fontType' => 'Monospace',
+                            'wrap'     => true,
+                            'spacing'  => 'Medium',
+                        ],
+                    ],
+                ],
+            ]],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $res = self::sendPinnedHttp($url, $body, 'POST', [
+            'Content-Type: application/json',
+            'User-Agent: DynamicAPI-Webhook/3.0',
+        ]);
+        return [
+            'success'     => $res['success'],
+            'status_code' => $res['status_code'],
+            'error'       => $res['error'],
+        ];
+    }
+
+    /**
+     * Lark / Feishu Custom Bot Webhook (Interactive Card + optional HMAC-SHA256 signature).
+     */
+    private static function sendLark(array $hook, array $payload): array
+    {
+        $url = (string)($hook['url'] ?? '');
+        $event     = (string)($payload['event'] ?? 'document.created');
+        $schema    = (string)($payload['schema'] ?? 'unknown');
+        $projectId = (string)($payload['project_id'] ?? 'default');
+        $source    = (string)($payload['source'] ?? 'api');
+        $docId     = (string)($payload['document_id'] ?? '');
+        $ts        = (string)($payload['timestamp'] ?? gmdate('c'));
+        $pretty    = self::prettyData($payload, 1400);
+
+        $headerTemplate = match ($event) {
+            'document.created' => 'green',
+            'document.updated' => 'orange',
+            'document.deleted' => 'red',
+            default            => 'blue',
+        };
+
+        $req = [
+            'msg_type' => 'interactive',
+            'card'     => [
+                'header'   => [
+                    'title'    => ['tag' => 'plain_text', 'content' => "Dynamic API • {$event}"],
+                    'template' => $headerTemplate,
+                ],
+                'elements' => [
+                    [
+                        'tag'  => 'div',
+                        'text' => [
+                            'tag'     => 'lark_md',
+                            'content' => "**Schema:** `{$schema}` | **Project:** `{$projectId}` | **Source:** `{$source}`\n**Document ID:** `{$docId}` | **Time:** `{$ts}`",
+                        ],
+                    ],
+                    [
+                        'tag'  => 'div',
+                        'text' => [
+                            'tag'     => 'lark_md',
+                            'content' => "```json\n{$pretty}\n```",
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $larkSecret = self::resolveLarkSecret($hook);
+        if ($larkSecret !== '') {
+            $unixTs = (string)time();
+            $stringToSign = $unixTs . "\n" . $larkSecret;
+            $req['timestamp'] = $unixTs;
+            $req['sign']      = base64_encode(hash_hmac('sha256', '', $stringToSign, true));
+        }
+
+        $body = (string)json_encode($req, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $res = self::sendPinnedHttp($url, $body, 'POST', [
+            'Content-Type: application/json',
+            'User-Agent: DynamicAPI-Webhook/3.0',
+        ]);
+
+        if ($res['success'] && $res['body'] !== '') {
+            $decoded = json_decode($res['body'], true);
+            if (is_array($decoded) && isset($decoded['code']) && (int)$decoded['code'] !== 0) {
+                return [
+                    'success'     => false,
+                    'status_code' => $res['status_code'],
+                    'error'       => (string)($decoded['msg'] ?? ('Lark error code ' . $decoded['code'])),
+                ];
+            }
+        }
+
+        return [
+            'success'     => $res['success'],
+            'status_code' => $res['status_code'],
+            'error'       => $res['error'],
+        ];
+    }
+
+    /**
+     * Google Chat Incoming Webhook.
+     */
+    private static function sendGoogleChat(array $hook, array $payload): array
+    {
+        $url = (string)($hook['url'] ?? '');
+        $event     = (string)($payload['event'] ?? 'document.created');
+        $schema    = (string)($payload['schema'] ?? 'unknown');
+        $projectId = (string)($payload['project_id'] ?? 'default');
+        $source    = (string)($payload['source'] ?? 'api');
+        $docId     = (string)($payload['document_id'] ?? '');
+        $ts        = (string)($payload['timestamp'] ?? gmdate('c'));
+        $pretty    = self::prettyData($payload, 1400);
+
+        $text = implode("\n", [
+            "*Dynamic API • {$event}*",
+            "• *Schema:* `{$schema}` | *Project:* `{$projectId}` | *Source:* `{$source}`",
+            "• *Document ID:* `{$docId}` | *Time:* `{$ts}`",
+            "```\n{$pretty}\n```",
+        ]);
+
+        $body = (string)json_encode(['text' => $text], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $res = self::sendPinnedHttp($url, $body, 'POST', [
+            'Content-Type: application/json',
+            'User-Agent: DynamicAPI-Webhook/3.0',
+        ]);
+        return [
+            'success'     => $res['success'],
+            'status_code' => $res['status_code'],
+            'error'       => $res['error'],
         ];
     }
 
@@ -324,11 +822,8 @@ class WebhookService
 
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
         if (!empty($data)) {
-            $pretty = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            if (mb_strlen((string)$pretty) > 1200) {
-                $pretty = mb_substr((string)$pretty, 0, 1200) . "\n...";
-            }
-            $lines[] = "<pre>" . htmlspecialchars((string)$pretty, ENT_QUOTES, 'UTF-8') . "</pre>";
+            $pretty = self::prettyData($payload, 1200);
+            $lines[] = "<pre>" . htmlspecialchars($pretty, ENT_QUOTES, 'UTF-8') . "</pre>";
         }
 
         $endpoint = "https://api.telegram.org/bot{$botToken}/sendMessage";

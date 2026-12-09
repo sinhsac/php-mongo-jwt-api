@@ -711,7 +711,7 @@ paths:
   /webhooks:
     get:
       tags: [Webhooks]
-      summary: List configured HTTP Webhooks and Telegram Bot alerts
+      summary: List configured Webhooks & Chat integrations (HTTP, Telegram, Slack, Discord, Teams, Lark, Google Chat)
       security:
         - bearerAuth: []
       responses:
@@ -719,7 +719,7 @@ paths:
           description: List of webhooks
     post:
       tags: [Webhooks]
-      summary: Create an HTTP Webhook (SSRF-checked) or Telegram Bot alert
+      summary: Create a Webhook or Chat integration (Slack, Discord, Teams, Lark, Google Chat, Telegram, or Custom HTTP)
       security:
         - bearerAuth: []
       requestBody:
@@ -731,10 +731,23 @@ paths:
               required: [name, type]
               properties:
                 name: { type: string }
-                type: { type: string, enum: [http, telegram] }
+                type: { type: string, enum: [http, telegram, slack, discord, teams, lark, google_chat] }
                 url: { type: string, format: uri }
+                http_method: { type: string, enum: [POST, PUT, PATCH], default: POST }
+                custom_headers:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key: { type: string }
+                      value: { type: string }
+                payload_template: { type: string }
+                lark_secret: { type: string }
                 telegram_bot_token: { type: string }
                 telegram_chat_id: { type: string }
+                events:
+                  type: array
+                  items: { type: string, enum: [document.created, document.updated, document.deleted] }
                 schemas:
                   type: array
                   items: { type: string }

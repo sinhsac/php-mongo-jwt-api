@@ -37,9 +37,9 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=3.9" />
-  <script src="../i18n.js?v=3.9"></script>
-  <script src="./app.js?v=3.9"></script>
+  <link rel="stylesheet" href="./styles.css?v=3.10" />
+  <script src="../i18n.js?v=3.10"></script>
+  <script src="./app.js?v=3.10"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="h-full overflow-x-hidden bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white" x-data="app()" x-cloak>
@@ -900,14 +900,19 @@
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div class="min-w-0 space-y-1.5">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <span :class="w.type==='telegram' ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'"
-                            class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="w.type==='telegram' ? 'Telegram' : 'HTTP POST'"></span>
+                      <span :class="webhookProviderMeta(w.type).badge"
+                            class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="webhookBadgeLabel(w)"></span>
                       <p class="font-bold text-slate-900 dark:text-white" x-text="w.name"></p>
                       <span :class="w.enabled ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'"
                             class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full" x-text="w.enabled ? 'ON' : 'OFF'"></span>
+                      <span x-show="w.custom_headers_count > 0" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" x-text="'+' + w.custom_headers_count + ' headers'"></span>
+                      <span x-show="w.has_payload_template" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">Custom JSON</span>
+                      <span x-show="w.has_lark_secret" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300">HMAC Signed</span>
                     </div>
                     <p class="text-xs font-mono text-slate-500 truncate" x-text="w.type==='telegram' ? ('Chat ID: ' + w.telegram_chat_id + ' • Bot: ' + w.telegram_bot_masked) : w.url"></p>
-                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                      <span>Sự kiện: <strong class="text-slate-600 dark:text-slate-300 font-mono" x-text="Array.isArray(w.events) ? w.events.join(', ') : 'document.created'"></strong></span>
+                      <span>&bull;</span>
                       <span>Schemas: <strong class="text-slate-600 dark:text-slate-300" x-text="Array.isArray(w.schemas) ? w.schemas.join(', ') : 'Tất cả'"></strong></span>
                       <span>&bull;</span>
                       <span>Gần nhất: <strong :class="w.last_success === false ? 'text-rose-500' : 'text-emerald-600'" x-text="w.last_status ? ('HTTP ' + w.last_status) : 'Chưa chạy'"></strong></span>
@@ -928,8 +933,8 @@
             </template>
 
             <div x-show="webhooks.length===0" class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
-              <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Chưa có Webhook hoặc Telegram Bot nào</p>
-              <p class="text-xs text-slate-500 mt-1">Cấu hình để tự động nhận tin nhắn Telegram ngay khi có khách gửi form liên hệ hoặc đơn hàng mới.</p>
+              <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">Chưa có kênh Webhook / Tích hợp nào</p>
+              <p class="text-xs text-slate-500 mt-1">Hỗ trợ tích hợp 1-click với <strong>Slack, Discord, Telegram, MS Teams, Lark, Google Chat</strong> hoặc <strong>HTTP Custom</strong> (Custom Headers + JSON Template) cho mọi API bên thứ 3.</p>
             </div>
           </div>
 
@@ -2595,8 +2600,11 @@
   <!-- ==================== MODAL: CREATE / EDIT WEBHOOK ==================== -->
   <div x-show="webhookModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" x-cloak>
     <div class="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" @click="webhookModal=false"></div>
-    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-      <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="createdWebhookSecret ? 'Lưu Signing Secret ngay' : (editingWebhookId ? 'Sửa kênh cảnh báo' : 'Thêm Webhook / Telegram')"></h3>
+    <div class="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="font-bold text-lg text-slate-900 dark:text-white" x-text="createdWebhookSecret ? 'Lưu Signing Secret ngay' : (editingWebhookId ? 'Sửa kênh tích hợp' : 'Thêm Webhook / Kênh thông báo')"></h3>
+        <span x-show="editingWebhookId && !createdWebhookSecret" :class="webhookProviderMeta(webhookForm.type).badge" class="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full" x-text="webhookProviderMeta(webhookForm.type).label"></span>
+      </div>
 
       <div x-show="createdWebhookSecret" class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-4 space-y-2.5">
         <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">Dùng secret này để xác minh header <code class="font-mono">X-Webhook-Signature</code> (chỉ hiện 1 lần):</p>
@@ -2604,17 +2612,26 @@
         <button @click="copyText(createdWebhookSecret, 'Đã sao chép Signing Secret!')" class="w-full rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold py-2">Sao chép Secret</button>
       </div>
 
-      <div x-show="!createdWebhookSecret" class="space-y-3">
-        <div x-show="!editingWebhookId" class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
-          <button type="button" @click="webhookForm.type='telegram'" :class="webhookForm.type==='telegram' ? 'bg-white dark:bg-slate-900 text-sky-600 shadow-sm' : 'text-slate-500'" class="py-2 rounded-lg">Telegram Bot</button>
-          <button type="button" @click="webhookForm.type='http'" :class="webhookForm.type==='http' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'" class="py-2 rounded-lg">HTTP Webhook</button>
+      <div x-show="!createdWebhookSecret" class="space-y-4">
+        <!-- Provider Selector Grid (Create Mode) -->
+        <div x-show="!editingWebhookId" class="space-y-1.5">
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Chọn nền tảng tích hợp</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-xl text-xs font-semibold">
+            <template x-for="p in webhookProviders" :key="p.id">
+              <button type="button" @click="webhookForm.type=p.id"
+                :class="webhookForm.type===p.id ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm ring-1 ring-brand-500/30' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'"
+                class="py-2 px-2 rounded-lg transition text-center truncate" x-text="p.label"></button>
+            </template>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400" x-text="webhookProviderMeta(webhookForm.type).hint"></p>
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tên kênh</label>
-          <input x-model="webhookForm.name" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm" placeholder="vd: Báo đơn hàng Telegram">
+          <input x-model="webhookForm.name" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm" placeholder="vd: Cảnh báo đơn hàng Slack #orders">
         </div>
 
+        <!-- Telegram Specific Fields -->
         <template x-if="webhookForm.type==='telegram'">
           <div class="space-y-3">
             <div>
@@ -2628,12 +2645,96 @@
           </div>
         </template>
 
-        <template x-if="webhookForm.type==='http'">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Public Webhook URL (HTTPS)</label>
-            <input x-model="webhookForm.url" type="url" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="https://hooks.yourdomain.com/ingest">
+        <!-- URL-based Providers (Slack, Discord, Teams, Lark, Google Chat, Custom HTTP) -->
+        <template x-if="webhookForm.type!=='telegram'">
+          <div class="space-y-3">
+            <div class="grid grid-cols-12 gap-2">
+              <div x-show="webhookForm.type==='http'" class="col-span-4 sm:col-span-3">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Method</label>
+                <select x-model="webhookForm.http_method" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs font-mono font-bold">
+                  <option value="POST">POST</option>
+                  <option value="PUT">PUT</option>
+                  <option value="PATCH">PATCH</option>
+                </select>
+              </div>
+              <div :class="webhookForm.type==='http' ? 'col-span-8 sm:col-span-9' : 'col-span-12'">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Webhook URL (HTTPS)</label>
+                <input x-model="webhookForm.url" type="url" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" :placeholder="webhookProviderMeta(webhookForm.type).placeholder">
+              </div>
+            </div>
+
+            <!-- Optional Lark Signing Secret -->
+            <div x-show="webhookForm.type==='lark'">
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Lark Signing Secret <span class="text-slate-400 font-normal">(tuỳ chọn — bật nếu Bot yêu cầu Signature Verification)</span></label>
+              <input x-model="webhookForm.lark_secret" type="password" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-xs font-mono" placeholder="Để trống nếu không bật hoặc giữ nguyên secret cũ">
+            </div>
+
+            <!-- Advanced Custom HTTP: Custom Headers + Custom JSON Payload Template -->
+            <template x-if="webhookForm.type==='http'">
+              <div class="space-y-3 pt-1">
+                <!-- Custom Headers Builder -->
+                <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Custom HTTP Headers</p>
+                      <p class="text-[10px] text-slate-400">Mã hóa AES-256-GCM trong DB (dùng cho Bearer Token, API Key...)</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1">
+                      <button type="button" @click="addWebhookHeader('Authorization', 'Bearer ')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400">+ Bearer</button>
+                      <button type="button" @click="addWebhookHeader('X-API-Key', '')" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400">+ API Key</button>
+                      <button type="button" @click="addWebhookHeader()" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-brand-600 text-white hover:bg-brand-700">+ Header</button>
+                    </div>
+                  </div>
+                  <div class="space-y-1.5" x-show="webhookForm.custom_headers.length > 0">
+                    <template x-for="(hdr, hIdx) in webhookForm.custom_headers" :key="hIdx">
+                      <div class="grid grid-cols-12 gap-1.5 items-center">
+                        <input x-model="hdr.key" placeholder="Header-Name" class="col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono">
+                        <input x-model="hdr.value" placeholder="Giá trị (giữ •••• nếu không đổi)" class="col-span-6 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono">
+                        <button type="button" @click="removeWebhookHeader(hIdx)" class="col-span-1 text-rose-500 hover:text-rose-700 font-bold text-sm text-center" title="Xóa header">&times;</button>
+                      </div>
+                    </template>
+                  </div>
+                  <p x-show="webhookForm.custom_headers.length === 0" class="text-[11px] text-slate-400 italic">Chưa có Custom Header (chỉ gửi Content-Type &amp; X-Webhook-Signature mặc định).</p>
+                </div>
+
+                <!-- Custom JSON Payload Template -->
+                <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Custom JSON Payload Template <span class="font-normal text-slate-400">(tuỳ chọn)</span></p>
+                      <p class="text-[10px] text-slate-400">Để trống = gửi JSON chuẩn hệ thống. Nhấn biến bên dưới để sao chép:</p>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <button type="button" @click="insertWebhookTemplateSample('crm')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400">Mẫu CRM/API</button>
+                      <button type="button" @click="insertWebhookTemplateSample('chat')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400">Mẫu Text</button>
+                      <button type="button" x-show="webhookForm.payload_template" @click="insertWebhookTemplateSample('clear')" class="px-2 py-0.5 rounded-md text-[10px] font-semibold text-rose-600 hover:underline">Xóa</button>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-1">
+                    <template x-for="tok in ['{{event}}','{{schema}}','{{project_id}}','{{document_id}}','{{data.field}}','{{data_raw}}','{{data_json}}','{{summary}}','{{timestamp}}']" :key="tok">
+                      <button type="button" @click="appendTemplateToken(tok)" class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-brand-700 dark:text-brand-300 hover:bg-brand-50" x-text="tok"></button>
+                    </template>
+                  </div>
+                  <textarea x-model="webhookForm.payload_template" rows="5"
+                    class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-mono"
+                    placeholder='Để trống để dùng payload mặc định, hoặc nhập JSON tuỳ chỉnh vd: {"text": "[{{event}}] {{schema}}: {{data_json}}"}'></textarea>
+                </div>
+              </div>
+            </template>
           </div>
         </template>
+
+        <!-- Events Selection -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Sự kiện kích hoạt</label>
+          <div class="flex flex-wrap gap-2">
+            <template x-for="ev in [{id:'document.created', label:'Tạo mới (created)'}, {id:'document.updated', label:'Cập nhật (updated)'}, {id:'document.deleted', label:'Xóa (deleted)'}]" :key="ev.id">
+              <button type="button" @click="toggleWebhookEvent(ev.id)"
+                :class="webhookForm.events.includes(ev.id) ? 'bg-brand-50 dark:bg-brand-950/60 border-brand-400 text-brand-700 dark:text-brand-300' : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-500'"
+                class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition" x-text="ev.label"></button>
+            </template>
+          </div>
+        </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Chỉ kích hoạt cho Schemas (tuỳ chọn)</label>
