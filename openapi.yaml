@@ -901,12 +901,33 @@ paths:
   /admin/security:
     get:
       tags: [Admin]
-      summary: Get Security Center overview (24h summary, active bans, recent logs, settings)
+      summary: Get Security Center overview (24h summary, active bans with GeoIP, recent logs with GeoIP, settings)
       security:
         - bearerAuth: []
       responses:
         '200':
           description: Security Center data
+
+  /admin/security/demographics:
+    get:
+      tags: [Admin]
+      summary: Get Attack IP Geolocation & Demographics analytics (countries, cities, ISPs, networks, clients, map points)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: window
+          in: query
+          schema:
+            type: string
+            enum: [24h, 7d, 30d, all]
+            default: 7d
+        - name: event
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Security demographics & attack origin analytics
 
   /admin/security/ban:
     post:

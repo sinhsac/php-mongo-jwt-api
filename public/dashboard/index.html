@@ -37,9 +37,9 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <link rel="stylesheet" href="./styles.css?v=3.8" />
-  <script src="../i18n.js?v=3.8"></script>
-  <script src="./app.js?v=3.8"></script>
+  <link rel="stylesheet" href="./styles.css?v=3.9" />
+  <script src="../i18n.js?v=3.9"></script>
+  <script src="./app.js?v=3.9"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="h-full overflow-x-hidden bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white" x-data="app()" x-cloak>
@@ -722,7 +722,7 @@
                 :class="dataSchema===ds.name ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-brand-400'"
                 class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition">
                 <span class="font-mono" x-text="ds.name"></span>
-                <span class="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/10" x-text="ds.count"></span>
+                <span class="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/10" x-text="ds.count"></span>
               </button>
             </template>
           </div>
@@ -1199,7 +1199,7 @@
                 :class="plansAdminTab==='requests' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
                 class="px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5">
                 <span x-text="t('plans_tab_requests')"></span>
-                <span x-show="pendingPlanReqCount > 0" class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px]" x-text="pendingPlanReqCount"></span>
+                <span x-show="pendingPlanReqCount > 0" class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px]" x-text="pendingPlanReqCount"></span>
               </button>
               <button type="button" @click="plansAdminTab='config'"
                 :class="plansAdminTab==='config' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
@@ -1628,6 +1628,454 @@
             </div>
           </div>
 
+          <!-- ==================== ATTACK DEMOGRAPHICS & GEO-ORIGIN ANALYTICS ==================== -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-5">
+            <!-- Header & Window Filter -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  </span>
+                  <h3 class="font-bold text-slate-900 dark:text-white">Phân tích Địa lý &amp; Nhân khẩu IP Tấn công</h3>
+                  <span x-show="secDemoLoading" class="text-[11px] text-brand-600 dark:text-brand-400 font-medium animate-pulse">Đang phân tích...</span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Thống kê nguồn IP tấn công theo quốc gia, thành phố, nhà mạng (ISP/ASN), hạ tầng Datacenter/VPN và nhóm Bot/Thiết bị.</p>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold shrink-0 self-start sm:self-auto">
+                <button type="button" @click="loadSecurityDemographics('24h')"
+                  :class="secDemoWindow==='24h' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                  class="px-2.5 py-1 rounded-lg transition">24h</button>
+                <button type="button" @click="loadSecurityDemographics('7d')"
+                  :class="secDemoWindow==='7d' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                  class="px-2.5 py-1 rounded-lg transition">7 ngày</button>
+                <button type="button" @click="loadSecurityDemographics('30d')"
+                  :class="secDemoWindow==='30d' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                  class="px-2.5 py-1 rounded-lg transition">30 ngày</button>
+                <button type="button" @click="loadSecurityDemographics('all')"
+                  :class="secDemoWindow==='all' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                  class="px-2.5 py-1 rounded-lg transition">Tất cả</button>
+              </div>
+            </div>
+
+            <!-- Demographic Insight KPI Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-3">
+                <p class="text-[11px] font-semibold text-slate-500">IP tấn công duy nhất</p>
+                <p class="mt-1 text-xl font-extrabold text-slate-900 dark:text-white" x-text="secDemo.kpi?.unique_ips ?? 0"></p>
+                <p class="text-[11px] text-slate-400" x-text="(secDemo.kpi?.total_events ?? 0) + ' sự kiện'"></p>
+              </div>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-3">
+                <p class="text-[11px] font-semibold text-slate-500">Quốc gia / Thành phố</p>
+                <p class="mt-1 text-xl font-extrabold text-brand-600 dark:text-brand-400">
+                  <span x-text="secDemo.kpi?.unique_countries ?? 0"></span>
+                  <span class="text-sm font-semibold text-slate-400">/ <span x-text="secDemo.kpi?.unique_cities ?? 0"></span></span>
+                </p>
+                <p class="text-[11px] text-slate-400">Điểm phát sinh</p>
+              </div>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-3">
+                <p class="text-[11px] font-semibold text-slate-500">Nguồn tấn công chính</p>
+                <p class="mt-1 text-sm font-bold text-slate-900 dark:text-white truncate">
+                  <span x-text="secDemo.kpi?.top_country_code ? countryFlag(secDemo.kpi.top_country_code) + ' ' : ''"></span>
+                  <span x-text="secDemo.kpi?.top_country || 'Chưa có'"></span>
+                </p>
+                <p class="text-[11px] text-rose-600 dark:text-rose-400 font-semibold" x-text="secDemo.kpi?.top_country ? (secDemo.kpi.top_country_pct + '% lưu lượng') : '—'"></p>
+              </div>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-3">
+                <p class="text-[11px] font-semibold text-slate-500">VPS / Datacenter / VPN</p>
+                <p class="mt-1 text-xl font-extrabold text-violet-600 dark:text-violet-400" x-text="(secDemo.kpi?.suspicious_infra_pct ?? 0) + '%'"></p>
+                <p class="text-[11px] text-slate-400" x-text="(secDemo.kpi?.suspicious_infra_events ?? 0) + ' lượt từ hạ tầng ẩn'"></p>
+              </div>
+              <div class="col-span-2 sm:col-span-1 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-3">
+                <p class="text-[11px] font-semibold text-slate-500">Bot / Script tự động</p>
+                <p class="mt-1 text-xl font-extrabold text-amber-600 dark:text-amber-400" x-text="(secDemo.kpi?.bot_pct ?? 0) + '%'"></p>
+                <p class="text-[11px] text-slate-400" x-text="(secDemo.kpi?.bot_events ?? 0) + ' lượt công cụ tự động'"></p>
+              </div>
+            </div>
+
+            <!-- Row 1: Interactive World Attack Origin Map + Top Countries -->
+            <div class="grid lg:grid-cols-12 gap-5">
+              <!-- World Map & Timeline (7 cols) -->
+              <div class="lg:col-span-7 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-4 flex flex-col justify-between gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Bản đồ phân bố nguồn tấn công</h4>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Di chuột hoặc chạm vào điểm nóng để xem chi tiết tọa độ &amp; số lượt</p>
+                  </div>
+                  <div class="flex items-center gap-3 text-[10px] font-semibold text-slate-500">
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>VPS/VPN hoặc Đã chặn</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>ISP / Mobile</span>
+                  </div>
+                </div>
+
+                <!-- Interactive SVG World Map (Equirectangular 1000x500) -->
+                <div class="relative rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-gradient-to-b from-sky-50/80 to-slate-100/90 dark:from-slate-900 dark:to-slate-950">
+                  <svg viewBox="0 0 1000 500" class="w-full h-auto block select-none" role="img" aria-label="Bản đồ phân bố nguồn IP tấn công">
+                    <!-- Subtle Lat/Lon Grid -->
+                    <g stroke="currentColor" class="text-slate-300/60 dark:text-slate-800/90" stroke-width="0.7" stroke-dasharray="3 4">
+                      <line x1="0" y1="125" x2="1000" y2="125" />
+                      <line x1="0" y1="250" x2="1000" y2="250" stroke-dasharray="6 4" />
+                      <line x1="0" y1="375" x2="1000" y2="375" />
+                      <line x1="250" y1="0" x2="250" y2="500" />
+                      <line x1="500" y1="0" x2="500" y2="500" />
+                      <line x1="750" y1="0" x2="750" y2="500" />
+                    </g>
+
+                    <!-- World Continent Silhouettes (Equirectangular projection) -->
+                    <g class="fill-slate-300/85 dark:fill-slate-800 stroke-slate-400/50 dark:stroke-slate-700/80" stroke-width="1" stroke-linejoin="round">
+                      <!-- North America -->
+                      <path d="M 42 69 L 95 55 L 155 56 L 210 62 L 245 80 L 290 78 L 344 106 L 315 126 L 294 136 L 275 181 L 260 172 L 235 182 L 250 208 L 278 225 L 268 229 L 238 205 L 195 178 L 161 147 L 150 112 L 105 90 L 55 86 Z" />
+                      <!-- Greenland -->
+                      <path d="M 356 50 L 420 24 L 456 32 L 436 66 L 392 84 L 368 74 Z" />
+                      <!-- South America -->
+                      <path d="M 286 228 L 328 222 L 368 242 L 403 272 L 388 318 L 352 356 L 326 392 L 311 402 L 300 370 L 294 316 L 275 264 L 278 240 Z" />
+                      <!-- UK & Ireland -->
+                      <path d="M 480 109 L 494 89 L 502 104 L 490 114 Z" />
+                      <!-- Europe -->
+                      <path d="M 475 144 L 482 126 L 506 111 L 524 106 L 530 82 L 550 58 L 585 60 L 625 65 L 667 61 L 662 115 L 615 126 L 580 132 L 567 146 L 552 135 L 542 142 L 525 130 L 505 134 L 486 147 Z" />
+                      <!-- Africa -->
+                      <path d="M 472 153 L 516 148 L 542 156 L 589 164 L 605 194 L 642 219 L 626 254 L 608 294 L 580 342 L 556 348 L 538 318 L 532 276 L 525 239 L 492 237 L 460 222 L 453 202 L 462 174 Z" />
+                      <!-- Madagascar -->
+                      <path d="M 636 286 L 641 304 L 628 320 L 624 302 Z" />
+                      <!-- Asia -->
+                      <path d="M 667 61 L 725 48 L 792 39 L 875 48 L 968 64 L 950 86 L 916 98 L 892 120 L 856 138 L 853 152 L 836 164 L 826 188 L 802 198 L 798 220 L 784 222 L 776 205 L 758 200 L 732 204 L 714 228 L 698 202 L 675 184 L 648 184 L 625 214 L 598 198 L 592 166 L 575 148 L 578 134 L 622 124 L 662 115 Z" />
+                      <!-- Japan -->
+                      <path d="M 866 162 L 882 146 L 898 128 L 903 136 L 886 156 L 872 167 Z" />
+                      <!-- SE Asia Islands -->
+                      <path d="M 766 236 L 785 256 L 818 272 L 812 276 L 778 262 L 762 242 Z" />
+                      <path d="M 806 247 L 824 234 L 830 248 L 814 256 Z" />
+                      <path d="M 836 198 L 846 212 L 845 230 L 836 220 Z" />
+                      <!-- Australia -->
+                      <path d="M 817 311 L 846 292 L 864 283 L 897 281 L 914 304 L 925 328 L 903 356 L 875 348 L 846 340 L 819 344 L 813 326 Z" />
+                      <!-- New Zealand -->
+                      <path d="M 978 348 L 984 358 L 966 378 L 960 370 Z" />
+                    </g>
+
+                    <!-- Attack Origin Hotspot Markers -->
+                    <template x-for="(pt, idx) in (secDemo.map_points || [])" :key="idx">
+                      <g class="cursor-pointer" @mouseenter="hoveredMapPoint = pt" @mouseleave="hoveredMapPoint = null" @click="hoveredMapPoint = pt; toggleSecCountryFilter(pt.country_code)">
+                        <!-- Outer pulse halo -->
+                        <circle
+                          :cx="mapProjectX(pt.lon)"
+                          :cy="mapProjectY(pt.lat)"
+                          :r="mapPointRadius(pt.events) + 5"
+                          :class="(pt.network_type==='hosting' || pt.network_type==='proxy' || pt.banned_ips > 0) ? 'fill-rose-500/20' : 'fill-amber-500/20'"
+                        />
+                        <!-- Core dot -->
+                        <circle
+                          :cx="mapProjectX(pt.lon)"
+                          :cy="mapProjectY(pt.lat)"
+                          :r="mapPointRadius(pt.events)"
+                          :class="(pt.network_type==='hosting' || pt.network_type==='proxy' || pt.banned_ips > 0) ? 'fill-rose-500 stroke-white dark:stroke-slate-900' : 'fill-amber-500 stroke-white dark:stroke-slate-900'"
+                          stroke-width="1.6"
+                        />
+                      </g>
+                    </template>
+                  </svg>
+
+                  <!-- Floating Tooltip / Info Bar -->
+                  <div class="px-3 py-2 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] min-h-[34px]">
+                    <template x-if="hoveredMapPoint">
+                      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-700 dark:text-slate-200">
+                        <span class="font-bold">
+                          <span x-text="countryFlag(hoveredMapPoint.country_code)"></span>
+                          <span x-text="hoveredMapPoint.city + (hoveredMapPoint.country ? ', ' + hoveredMapPoint.country : '')"></span>
+                        </span>
+                        <span class="font-mono text-rose-600 dark:text-rose-400 font-bold" x-text="hoveredMapPoint.events + ' lượt'"></span>
+                        <span class="text-slate-500" x-text="hoveredMapPoint.unique_ips + ' IP'"></span>
+                        <span :class="networkTypeBadgeClass(hoveredMapPoint.network_type)" class="px-1.5 py-0.5 rounded text-[10px] font-semibold" x-text="networkTypeShort(hoveredMapPoint.network_type)"></span>
+                      </div>
+                    </template>
+                    <template x-if="!hoveredMapPoint">
+                      <span class="text-slate-400" x-text="(secDemo.map_points || []).length > 0 ? `Đang hiển thị ${(secDemo.map_points || []).length} điểm phát sinh trên bản đồ — bấm vào điểm để lọc theo quốc gia` : 'Chưa có tọa độ IP tấn công trong khoảng thời gian này.'"></span>
+                    </template>
+                  </div>
+                </div>
+
+                <!-- Compact Attack Frequency Timeline -->
+                <div class="pt-1 space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-semibold text-slate-600 dark:text-slate-300">Tần suất sự kiện theo thời gian</span>
+                    <span class="font-mono text-slate-500 dark:text-slate-400"
+                          x-text="hoveredSecBar ? `${hoveredSecBar.key}: ${hoveredSecBar.events} lượt (${hoveredSecBar.unique_ips} IP)` : (secDemoWindow==='24h' ? 'Theo từng giờ (UTC)' : 'Theo từng ngày (UTC)')"></span>
+                  </div>
+                  <div class="h-16 flex items-end gap-0.5 sm:gap-1 border-b border-slate-200/80 dark:border-slate-800">
+                    <template x-for="tb in (secDemo.timeline || [])" :key="tb.key">
+                      <div class="flex-1 h-full flex items-end justify-center group cursor-pointer"
+                           @mouseenter="hoveredSecBar = tb" @mouseleave="hoveredSecBar = null">
+                        <div class="w-full max-w-[20px] rounded-t transition-all"
+                             :class="tb.events > 0 ? 'bg-rose-500/85 group-hover:bg-rose-500' : 'bg-slate-200/70 dark:bg-slate-800'"
+                             :style="`height: ${tb.events > 0 ? Math.max(12, Math.round((tb.events / secDemoTimelineMax) * 100)) : 4}%`"></div>
+                      </div>
+                    </template>
+                  </div>
+                  <div class="flex justify-between text-[10px] font-mono text-slate-400">
+                    <span x-text="secDemo.timeline?.[0]?.label || ''"></span>
+                    <span x-text="secDemo.timeline?.[Math.floor((secDemo.timeline?.length || 1)/2)]?.label || ''"></span>
+                    <span x-text="secDemo.timeline?.[(secDemo.timeline?.length || 1) - 1]?.label || ''"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Top Attacking Countries (5 cols) -->
+              <div class="lg:col-span-5 min-w-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Top Quốc gia tấn công</h4>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Nhấn vào quốc gia để lọc bảng IP bên dưới</p>
+                  </div>
+                  <button x-show="secCountryFilter" @click="secCountryFilter=''" type="button"
+                    class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline">Bỏ lọc</button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto max-h-80 space-y-2.5 pr-1">
+                  <template x-for="c in (secDemo.countries || [])" :key="c.country_code">
+                    <div @click="toggleSecCountryFilter(c.country_code)"
+                         :class="secCountryFilter === c.country_code ? 'ring-2 ring-brand-500 bg-brand-50/60 dark:bg-brand-950/40 border-brand-300 dark:border-brand-700' : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-brand-300'"
+                         class="p-2.5 rounded-xl border cursor-pointer transition space-y-1.5">
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="text-base leading-none shrink-0" x-text="countryFlag(c.country_code)"></span>
+                          <div class="min-w-0">
+                            <p class="font-bold text-slate-800 dark:text-slate-100 truncate">
+                              <span x-text="c.country"></span>
+                              <span class="font-mono text-[10px] text-slate-400 ml-1" x-text="c.country_code"></span>
+                            </p>
+                            <p class="text-[10px] text-slate-400 truncate" x-show="c.top_cities && c.top_cities.length" x-text="c.top_cities.join(' • ')"></p>
+                          </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                          <p class="font-mono font-bold text-slate-900 dark:text-white" x-text="c.events + ' (' + c.share_pct + '%)'"></p>
+                          <p class="text-[10px] text-slate-400">
+                            <span x-text="c.unique_ips + ' IP'"></span>
+                            <span x-show="c.banned_ips > 0" class="text-rose-500 font-semibold" x-text="' • ' + c.banned_ips + ' chặn'"></span>
+                          </p>
+                        </div>
+                      </div>
+                      <div class="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-500 transition-all"
+                             :style="`width: ${Math.max(4, c.share_pct)}%`"></div>
+                      </div>
+                    </div>
+                  </template>
+                  <p x-show="!secDemo.countries || secDemo.countries.length===0" class="text-xs text-slate-400 text-center py-10">Chưa có dữ liệu quốc gia trong khoảng thời gian này.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 2: 3 Demographic Breakdown Cards (Network Infra, Bot/Client, Cities & ISPs) -->
+            <div class="grid lg:grid-cols-3 gap-4">
+              <!-- Network / Infrastructure Demographics -->
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-4 space-y-3">
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Phân loại Hạ tầng Mạng</h4>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Nhận diện tấn công từ VPS/Cloud, VPN hay người dùng dân cư</p>
+                </div>
+
+                <!-- Segmented stacked bar -->
+                <div x-show="(secDemo.network_types || []).length > 0" class="h-3 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800">
+                  <template x-for="nt in (secDemo.network_types || [])" :key="nt.type">
+                    <div :class="networkTypeBarClass(nt.type)" :style="`width: ${nt.share_pct}%`" :title="networkTypeLabel(nt.type) + ': ' + nt.share_pct + '%'"></div>
+                  </template>
+                </div>
+
+                <div class="space-y-2">
+                  <template x-for="nt in (secDemo.network_types || [])" :key="nt.type">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="inline-flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="networkTypeBarClass(nt.type)"></span>
+                        <span class="font-medium text-slate-700 dark:text-slate-200 truncate" x-text="networkTypeLabel(nt.type)"></span>
+                      </span>
+                      <span class="font-mono text-slate-500 dark:text-slate-400 shrink-0 ml-2">
+                        <strong class="text-slate-800 dark:text-slate-100" x-text="nt.share_pct + '%'"></strong>
+                        <span class="text-[10px]" x-text="` (${nt.events} / ${nt.unique_ips} IP)`"></span>
+                      </span>
+                    </div>
+                  </template>
+                  <p x-show="!secDemo.network_types || secDemo.network_types.length===0" class="text-xs text-slate-400 text-center py-6">Chưa có dữ liệu.</p>
+                </div>
+              </div>
+
+              <!-- Device & Bot/Client Demographics -->
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-4 space-y-3">
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Nhân khẩu Thiết bị &amp; Tác nhân</h4>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Phân tách Bot/Script tự động với trình duyệt thực</p>
+                </div>
+
+                <!-- Device Category Bars -->
+                <div class="space-y-2">
+                  <template x-for="dv in (secDemo.devices || [])" :key="dv.category">
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-medium text-slate-700 dark:text-slate-200" x-text="deviceCategoryLabel(dv.category)"></span>
+                        <span class="font-mono text-[11px] text-slate-500" x-text="`${dv.share_pct}% (${dv.events})`"></span>
+                      </div>
+                      <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full" :class="deviceCategoryBarClass(dv.category)" :style="`width: ${Math.max(4, dv.share_pct)}%`"></div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+
+                <!-- Top UA Tools / Browsers -->
+                <div x-show="(secDemo.clients || []).length > 0" class="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Công cụ / Trình duyệt hàng đầu</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <template x-for="cl in (secDemo.clients || []).slice(0, 6)" :key="cl.name">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+                        <span x-text="cl.name"></span>
+                        <span class="font-mono text-[10px] font-bold text-brand-600 dark:text-brand-400" x-text="cl.events"></span>
+                      </span>
+                    </template>
+                  </div>
+                </div>
+                <p x-show="!secDemo.devices || secDemo.devices.length===0" class="text-xs text-slate-400 text-center py-6">Chưa có dữ liệu.</p>
+              </div>
+
+              <!-- Top Cities & ISPs/ASNs (Tabbed) -->
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/70 p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Khu vực &amp; Nhà mạng</h4>
+                  <div class="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-lg text-[11px] font-semibold">
+                    <button type="button" @click="secDemoTab='cities'"
+                      :class="secDemoTab==='cities' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                      class="px-2 py-0.5 rounded-md transition">Thành phố</button>
+                    <button type="button" @click="secDemoTab='isps'"
+                      :class="secDemoTab==='isps' ? 'bg-white dark:bg-slate-900 text-brand-600 shadow-sm' : 'text-slate-500'"
+                      class="px-2 py-0.5 rounded-md transition">ISP / ASN</button>
+                  </div>
+                </div>
+
+                <!-- Cities list -->
+                <div x-show="secDemoTab==='cities'" class="space-y-2 max-h-52 overflow-y-auto pr-1">
+                  <template x-for="(ct, idx) in (secDemo.cities || []).slice(0, 8)" :key="idx">
+                    <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-200/60 dark:border-slate-800/70 last:border-0">
+                      <div class="min-w-0">
+                        <p class="font-semibold text-slate-800 dark:text-slate-100 truncate">
+                          <span x-text="countryFlag(ct.country_code)"></span>
+                          <span x-text="ct.city"></span>
+                        </p>
+                        <p class="text-[10px] text-slate-400 truncate" x-text="(ct.region && ct.region !== ct.city ? ct.region + ', ' : '') + ct.country"></p>
+                      </div>
+                      <div class="text-right font-mono shrink-0">
+                        <p class="font-bold text-slate-800 dark:text-slate-100" x-text="ct.events"></p>
+                        <p class="text-[10px] text-slate-400" x-text="ct.unique_ips + ' IP'"></p>
+                      </div>
+                    </div>
+                  </template>
+                  <p x-show="!secDemo.cities || secDemo.cities.length===0" class="text-xs text-slate-400 text-center py-6">Chưa có dữ liệu.</p>
+                </div>
+
+                <!-- ISPs / ASNs list -->
+                <div x-show="secDemoTab==='isps'" class="space-y-2 max-h-52 overflow-y-auto pr-1">
+                  <template x-for="(sp, idx) in (secDemo.isps || []).slice(0, 8)" :key="idx">
+                    <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-200/60 dark:border-slate-800/70 last:border-0">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span x-text="countryFlag(sp.country_code)"></span>
+                          <p class="font-semibold text-slate-800 dark:text-slate-100 truncate" x-text="sp.isp"></p>
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                          <span :class="networkTypeBadgeClass(sp.network_type)" class="px-1.5 py-0.5 rounded text-[9px] font-bold" x-text="networkTypeShort(sp.network_type)"></span>
+                          <span class="text-[10px] font-mono text-slate-400 truncate" x-text="sp.asn || sp.org"></span>
+                        </div>
+                      </div>
+                      <div class="text-right font-mono shrink-0">
+                        <p class="font-bold text-slate-800 dark:text-slate-100" x-text="sp.events"></p>
+                        <p class="text-[10px] text-slate-400" x-text="sp.unique_ips + ' IP'"></p>
+                      </div>
+                    </div>
+                  </template>
+                  <p x-show="!secDemo.isps || secDemo.isps.length===0" class="text-xs text-slate-400 text-center py-6">Chưa có dữ liệu.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Row 3: Top Attacking IPs Geo-Profile Table -->
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div class="px-4 py-3 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Hồ sơ Top IP Tấn công</h4>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300" x-text="filteredTopAttackIps.length + ' IP'"></span>
+                  <template x-if="secCountryFilter">
+                    <button @click="secCountryFilter=''" type="button"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300">
+                      <span x-text="countryFlag(secCountryFilter) + ' ' + secCountryFilter"></span>
+                      <span>&times;</span>
+                    </button>
+                  </template>
+                </div>
+                <span class="text-[11px] text-slate-400">Tự động tra cứu vị trí, nhà mạng &amp; lưu cache cục bộ</span>
+              </div>
+              <div class="overflow-x-auto max-h-80">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-50 dark:bg-slate-950/40 text-slate-500 text-left uppercase text-[10px]">
+                    <tr>
+                      <th class="px-4 py-2.5">Địa chỉ IP</th>
+                      <th class="px-4 py-2.5">Vị trí (Quốc gia / TP)</th>
+                      <th class="px-4 py-2.5">Nhà mạng (ISP / ASN)</th>
+                      <th class="px-4 py-2.5">Tác nhân</th>
+                      <th class="px-4 py-2.5">Vi phạm</th>
+                      <th class="px-4 py-2.5">Lần cuối</th>
+                      <th class="px-4 py-2.5 text-right">Hành động</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    <template x-for="row in filteredTopAttackIps" :key="row.ip">
+                      <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                          <div class="flex items-center gap-1.5">
+                            <span class="font-mono font-bold text-slate-800 dark:text-slate-100" x-text="row.ip"></span>
+                            <span x-show="row.is_banned" class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">Banned</span>
+                          </div>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                          <div class="flex items-center gap-1.5">
+                            <span class="text-sm" x-text="countryFlag(row.country_code)"></span>
+                            <div>
+                              <p class="font-semibold text-slate-700 dark:text-slate-200" x-text="row.country"></p>
+                              <p class="text-[10px] text-slate-400" x-text="[row.city, row.region].filter((v, i, a) => v && a.indexOf(v) === i).join(', ') || '—'"></p>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="px-4 py-2.5 max-w-[220px]">
+                          <p class="font-medium text-slate-700 dark:text-slate-200 truncate" :title="row.isp + (row.asn ? ' • ' + row.asn : '')" x-text="row.isp || '—'"></p>
+                          <div class="flex items-center gap-1.5 mt-0.5">
+                            <span :class="networkTypeBadgeClass(row.network_type)" class="px-1.5 py-0.5 rounded text-[9px] font-bold" x-text="networkTypeShort(row.network_type)"></span>
+                            <span class="text-[10px] font-mono text-slate-400 truncate" x-text="row.asn"></span>
+                          </div>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                          <span class="text-slate-600 dark:text-slate-300 font-medium" x-text="row.client_label"></span>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                          <div class="flex items-center gap-1.5">
+                            <span class="font-mono font-extrabold text-slate-900 dark:text-white" x-text="row.events"></span>
+                            <span :class="eventBadgeClass(row.top_event)" class="px-1.5 py-0.5 rounded text-[10px] font-semibold" x-text="row.top_event"></span>
+                          </div>
+                        </td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-400" x-text="formatDate(row.last_seen)"></td>
+                        <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-2">
+                          <template x-if="row.is_banned">
+                            <button @click="unbanIp(row.ip)" class="text-emerald-600 dark:text-emerald-400 hover:underline font-semibold">Gỡ chặn</button>
+                          </template>
+                          <template x-if="!row.is_banned && row.ip !== security.your_ip">
+                            <span class="inline-flex items-center gap-2">
+                              <button @click="banIpSubmit(row.ip, 60, 'ban_from_demographics')" class="text-amber-600 dark:text-amber-400 hover:underline font-semibold">Chặn 1h</button>
+                              <button @click="banIpSubmit(row.ip, 0, 'permanent_ban_from_demographics')" class="text-rose-600 dark:text-rose-400 hover:underline font-semibold">Khóa vĩnh viễn</button>
+                            </span>
+                          </template>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+                <p x-show="filteredTopAttackIps.length===0" class="text-xs text-slate-400 text-center py-6">Chưa có IP tấn công nào phù hợp bộ lọc.</p>
+              </div>
+            </div>
+          </div>
+
           <div class="grid lg:grid-cols-12 gap-5">
             <!-- Security Controls -->
             <div class="lg:col-span-6 min-w-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
@@ -1709,8 +2157,12 @@
                 <template x-for="b in (security.bans || [])" :key="b.ip">
                   <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs">
                     <div class="min-w-0">
-                      <p class="font-mono font-bold text-slate-900 dark:text-white" x-text="b.ip"></p>
-                      <p class="text-[11px] text-slate-500 truncate" x-text="b.reason + ' • ' + (b.permanent ? 'Vĩnh viễn' : Math.ceil((b.remaining_seconds||0)/60) + ' phút nữa')"></p>
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <p class="font-mono font-bold text-slate-900 dark:text-white" x-text="b.ip"></p>
+                        <span x-show="b.geo" class="text-[11px] text-slate-500 dark:text-slate-400" x-text="countryFlag(b.geo?.country_code) + ' ' + formatGeoLocation(b.geo)"></span>
+                        <span x-show="b.geo?.network_type" :class="networkTypeBadgeClass(b.geo?.network_type)" class="px-1.5 py-0.5 rounded text-[9px] font-bold" x-text="networkTypeShort(b.geo?.network_type)"></span>
+                      </div>
+                      <p class="text-[11px] text-slate-500 truncate mt-0.5" x-text="b.reason + ' • ' + (b.permanent ? 'Vĩnh viễn' : Math.ceil((b.remaining_seconds||0)/60) + ' phút nữa') + (b.geo?.isp ? ' • ' + b.geo.isp : '')"></p>
                     </div>
                     <button @click="unbanIp(b.ip)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400 font-semibold hover:bg-emerald-50 shrink-0">Gỡ chặn</button>
                   </div>
@@ -1781,6 +2233,7 @@
                     <th class="px-4 py-2.5">Thời gian</th>
                     <th class="px-4 py-2.5">Sự kiện</th>
                     <th class="px-4 py-2.5">IP</th>
+                    <th class="px-4 py-2.5">Vị trí / Nguồn</th>
                     <th class="px-4 py-2.5">Đường dẫn &amp; Chi tiết</th>
                     <th class="px-4 py-2.5 text-right">Hành động</th>
                   </tr>
@@ -1793,6 +2246,16 @@
                         <span :class="eventBadgeClass(ev.event)" class="px-2 py-0.5 rounded-md font-semibold" x-text="ev.event"></span>
                       </td>
                       <td class="px-4 py-2.5 font-mono font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap" x-text="ev.ip"></td>
+                      <td class="px-4 py-2.5 whitespace-nowrap">
+                        <div x-show="ev.geo" class="flex items-center gap-1.5">
+                          <span x-text="countryFlag(ev.geo?.country_code)"></span>
+                          <div class="min-w-0">
+                            <span class="font-medium text-slate-700 dark:text-slate-200" x-text="ev.geo?.city ? (ev.geo.city + ', ' + ev.geo.country_code) : (ev.geo?.country || '—')"></span>
+                            <span x-show="ev.geo?.network_type" :class="networkTypeBadgeClass(ev.geo?.network_type)" class="ml-1 px-1 py-0.5 rounded text-[9px] font-bold" x-text="networkTypeShort(ev.geo?.network_type)"></span>
+                          </div>
+                        </div>
+                        <span x-show="!ev.geo" class="text-slate-400">—</span>
+                      </td>
                       <td class="px-4 py-2.5 font-mono text-slate-500 dark:text-slate-400">
                         <span x-text="ev.method + ' ' + ev.path"></span>
                         <span x-show="ev.meta && Object.keys(ev.meta).length" class="ml-2 text-[11px] text-slate-400" x-text="JSON.stringify(ev.meta)"></span>

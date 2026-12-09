@@ -883,6 +883,11 @@ try {
         RateLimiter::enforce('admin_api', $user['sub'], 90, 60, $clientIp);
         if ($method === 'GET') AdminController::securityOverview($user);
     }
+    if ($path === '/admin/security/demographics') {
+        $user = requireAuth();
+        RateLimiter::enforce('admin_api', $user['sub'], 60, 60, $clientIp);
+        if ($method === 'GET') AdminController::securityDemographics($user);
+    }
     if ($path === '/admin/security/ban') {
         $user = requireAuth();
         RateLimiter::enforce('admin_api', $user['sub'], 60, 60, $clientIp);

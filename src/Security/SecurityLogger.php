@@ -39,6 +39,11 @@ class SecurityLogger
             'meta'   => $meta,
         ];
 
+        $geoHint = GeoIpService::fromProxyHeaders();
+        if (!empty($geoHint)) {
+            $entry['geo_hint'] = $geoHint;
+        }
+
         $line = json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
         @file_put_contents($path, $line, FILE_APPEND | LOCK_EX);
     }
@@ -123,5 +128,86 @@ class SecurityLogger
             }
         }
         return $counts;
+    }
+
+    /**
+     * Read security events within a given time window (in hours; 0 = all available).
+     * Reads up to 1MB tail from the active log (and rotated .1 archive when needed).
+     */
+    public static function eventsInWindow(
+        int $hours = 24,
+        ?string $eventFilter = null,
+        int $maxEvents = 5000,
+        bool $excludeAdminAudit = true
+    ): array {
+        $path = self::logPath();
+        $files = [];
+        if (file_exists($path)) {
+            $files[] = $path;
+        }
+        // Include rotated log archive for multi-day / full history views
+        $rotated = $path . '.1';
+        if (($hours <= 0 || $hours > 24) && file_exists($rotated)) {
+            $files[] = $rotated;
+        }
+        if (empty($files)) {
+            return [];
+        }
+
+        $cutoff = $hours > 0 ? (time() - ($hours * 3600)) : 0;
+        $out = [];
+        $maxReadPerFile = 1048576; // 1 MB bounded read per file
+
+        foreach ($files as $file) {
+            $fp = @fopen($file, 'rb');
+            if ($fp === false) {
+                continue;
+            }
+            $size = (int)@filesize($file);
+            $truncated = false;
+            if ($size > $maxReadPerFile) {
+                fseek($fp, -$maxReadPerFile, SEEK_END);
+                $truncated = true;
+            }
+            $chunk = (string)stream_get_contents($fp);
+            fclose($fp);
+
+            $lines = explode("\n", trim($chunk));
+            if ($truncated && count($lines) > 1) {
+                array_shift($lines);
+            }
+
+            $lines = array_reverse($lines);
+            foreach ($lines as $line) {
+                if ($line === '') {
+                    continue;
+                }
+                $decoded = json_decode($line, true);
+                if (!is_array($decoded)) {
+                    continue;
+                }
+
+                $ts = isset($decoded['ts']) ? strtotime((string)$decoded['ts']) : 0;
+                if ($cutoff > 0 && $ts > 0 && $ts < $cutoff) {
+                    // Log lines are chronological; once below cutoff we can stop scanning this file
+                    break;
+                }
+
+                $evType = (string)($decoded['event'] ?? '');
+                if ($excludeAdminAudit && $evType === 'settings_updated' && $eventFilter !== 'settings_updated') {
+                    continue;
+                }
+                if ($eventFilter !== null && $eventFilter !== '' && $evType !== $eventFilter) {
+                    continue;
+                }
+
+                $out[] = $decoded;
+                if (count($out) >= $maxEvents) {
+                    return $out;
+                }
+            }
+        }
+
+        return $out;
     }
 }

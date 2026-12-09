@@ -6,8 +6,10 @@ namespace App\Controllers;
 use App\Database;
 use App\Response;
 use App\Security\ClientIp;
+use App\Security\GeoIpService;
 use App\Security\InputSanitizer;
 use App\Security\RateLimiter;
+use App\Security\SecurityDemographics;
 use App\Security\SecurityLogger;
 use App\Security\SettingsStore;
 use App\Security\TokenRevocation;
@@ -224,13 +226,62 @@ class AdminController
             : null;
         $limit = min(max((int)($_GET['limit'] ?? 80), 10), 200);
 
+        $bans   = RateLimiter::listBans();
+        $events = SecurityLogger::recent($limit, $eventFilter);
+
+        // Batch-enrich bans and recent security events with cached GeoIP metadata
+        $ipsToResolve = [];
+        foreach ($bans as $b) {
+            if (!empty($b['ip'])) {
+                $ipsToResolve[] = (string)$b['ip'];
+            }
+        }
+        foreach ($events as $ev) {
+            if (!empty($ev['ip'])) {
+                $ipsToResolve[] = (string)$ev['ip'];
+            }
+        }
+        $geoMap = GeoIpService::lookupMany($ipsToResolve, 60);
+
+        foreach ($bans as &$b) {
+            $bip = (string)($b['ip'] ?? '');
+            if ($bip !== '' && isset($geoMap[$bip])) {
+                $b['geo'] = GeoIpService::compact($geoMap[$bip]);
+            }
+        }
+        unset($b);
+
+        foreach ($events as &$ev) {
+            $eip = (string)($ev['ip'] ?? '');
+            if ($eip !== '' && isset($geoMap[$eip])) {
+                $ev['geo'] = GeoIpService::compact($geoMap[$eip]);
+            }
+        }
+        unset($ev);
+
         Response::json([
             'summary_24h' => SecurityLogger::summary24h(),
-            'bans'        => RateLimiter::listBans(),
-            'events'      => SecurityLogger::recent($limit, $eventFilter),
+            'bans'        => $bans,
+            'events'      => $events,
             'settings'    => SettingsStore::getAll(),
             'your_ip'     => ClientIp::get(),
         ]);
+    }
+
+    /**
+     * GET /admin/security/demographics?window=7d&event=...
+     * Returns geographic & demographic analytics of attacking IPs (countries, cities, ISPs, networks, clients, map points).
+     */
+    public static function securityDemographics(array $user): void
+    {
+        self::requireAdmin($user);
+
+        $window = isset($_GET['window']) && is_string($_GET['window']) ? trim($_GET['window']) : '7d';
+        $eventFilter = isset($_GET['event']) && is_string($_GET['event']) && $_GET['event'] !== ''
+            ? trim($_GET['event'])
+            : null;
+
+        Response::json(SecurityDemographics::analyze($window, $eventFilter));
     }
 
     /**

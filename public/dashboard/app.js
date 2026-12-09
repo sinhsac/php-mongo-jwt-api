@@ -259,6 +259,27 @@ function app() {
       your_ip: '',
     },
     secEventFilter: '',
+    secDemo: {
+      window: '7d',
+      kpi: {},
+      countries: [],
+      cities: [],
+      continents: [],
+      network_types: [],
+      isps: [],
+      devices: [],
+      clients: [],
+      event_types: [],
+      top_ips: [],
+      map_points: [],
+      timeline: [],
+    },
+    secDemoWindow: '7d',
+    secDemoLoading: false,
+    secDemoTab: 'cities',
+    secCountryFilter: '',
+    hoveredMapPoint: null,
+    hoveredSecBar: null,
     secSettingsForm: {
       registration_enabled: true,
       registration_mode: 'open',
@@ -2241,11 +2262,30 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
     },
 
     // ---------- Admin Security Center ----------
+    get secDemoTimelineMax() {
+      const vals = (this.secDemo?.timeline || []).map((p) => p.events || 0);
+      return Math.max(1, ...vals);
+    },
+
+    get secDemoMapMax() {
+      const vals = (this.secDemo?.map_points || []).map((p) => p.events || 0);
+      return Math.max(1, ...vals);
+    },
+
+    get filteredTopAttackIps() {
+      const list = this.secDemo?.top_ips || [];
+      if (!this.secCountryFilter) return list;
+      return list.filter((row) => row.country_code === this.secCountryFilter);
+    },
+
     async loadSecurity() {
       this.secLoading = true;
       try {
         const qs = this.secEventFilter ? '?event=' + encodeURIComponent(this.secEventFilter) : '';
-        const res = await this.api('/admin/security' + qs);
+        const [res] = await Promise.all([
+          this.api('/admin/security' + qs),
+          this.loadSecurityDemographics(),
+        ]);
         this.security = res;
         if (res.settings) {
           this.secSettingsForm = { ...this.secSettingsForm, ...res.settings };
@@ -2255,6 +2295,138 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
       } finally {
         this.secLoading = false;
       }
+    },
+
+    async loadSecurityDemographics(win = null) {
+      if (win) {
+        this.secDemoWindow = win;
+      }
+      this.secDemoLoading = true;
+      try {
+        const params = new URLSearchParams();
+        params.set('window', this.secDemoWindow || '7d');
+        if (this.secEventFilter) {
+          params.set('event', this.secEventFilter);
+        }
+        const res = await this.api('/admin/security/demographics?' + params.toString());
+        this.secDemo = res;
+        if (this.secCountryFilter && !(res.countries || []).some((c) => c.country_code === this.secCountryFilter)) {
+          this.secCountryFilter = '';
+        }
+      } catch (e) {
+        this.toast(e.message, 'error');
+      } finally {
+        this.secDemoLoading = false;
+      }
+    },
+
+    toggleSecCountryFilter(code) {
+      this.secCountryFilter = this.secCountryFilter === code ? '' : code;
+    },
+
+    countryFlag(code) {
+      if (!code || code === 'XX') return '🌐';
+      if (code === 'LOCAL') return '🏠';
+      const upper = String(code).toUpperCase();
+      if (!/^[A-Z]{2}$/.test(upper)) return '🌐';
+      return String.fromCodePoint(
+        0x1f1e6 + upper.charCodeAt(0) - 65,
+        0x1f1e6 + upper.charCodeAt(1) - 65
+      );
+    },
+
+    networkTypeLabel(type) {
+      const map = {
+        hosting: 'Datacenter / VPS',
+        proxy: 'VPN / Proxy / Tor',
+        residential: 'ISP Dân cư',
+        mobile: 'Mạng Di động',
+        local: 'Mạng nội bộ',
+        unknown: 'Chưa xác định',
+      };
+      return map[type] || 'Chưa xác định';
+    },
+
+    networkTypeShort(type) {
+      const map = {
+        hosting: 'VPS/DC',
+        proxy: 'VPN/Proxy',
+        residential: 'ISP',
+        mobile: 'Mobile',
+        local: 'Local',
+        unknown: 'N/A',
+      };
+      return map[type] || 'N/A';
+    },
+
+    networkTypeBadgeClass(type) {
+      const map = {
+        proxy: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70',
+        hosting: 'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300 border border-violet-200 dark:border-violet-800/70',
+        residential: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300 border border-sky-200 dark:border-sky-800/70',
+        mobile: 'bg-teal-100 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300 border border-teal-200 dark:border-teal-800/70',
+        local: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700',
+        unknown: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+      };
+      return map[type] || map.unknown;
+    },
+
+    networkTypeBarClass(type) {
+      const map = {
+        proxy: 'bg-rose-500',
+        hosting: 'bg-violet-500',
+        residential: 'bg-sky-500',
+        mobile: 'bg-teal-500',
+        local: 'bg-slate-400',
+        unknown: 'bg-slate-300 dark:bg-slate-700',
+      };
+      return map[type] || map.unknown;
+    },
+
+    deviceCategoryLabel(cat) {
+      const map = {
+        bot_script: 'Bot / Script tự động',
+        desktop: 'Trình duyệt Desktop',
+        mobile: 'Thiết bị Di động',
+        other: 'Tác nhân khác',
+      };
+      return map[cat] || 'Khác';
+    },
+
+    deviceCategoryBarClass(cat) {
+      const map = {
+        bot_script: 'bg-amber-500',
+        desktop: 'bg-brand-500',
+        mobile: 'bg-emerald-500',
+        other: 'bg-slate-400',
+      };
+      return map[cat] || 'bg-slate-400';
+    },
+
+    formatGeoLocation(geo) {
+      if (!geo) return '—';
+      const parts = [];
+      if (geo.city) parts.push(geo.city);
+      if (geo.region && geo.region !== geo.city) parts.push(geo.region);
+      if (geo.country) parts.push(geo.country);
+      return parts.length ? parts.join(', ') : (geo.country_code || '—');
+    },
+
+    mapProjectX(lon) {
+      const n = Number(lon);
+      if (Number.isNaN(n)) return 500;
+      return Math.max(12, Math.min(988, ((n + 180) / 360) * 1000));
+    },
+
+    mapProjectY(lat) {
+      const n = Number(lat);
+      if (Number.isNaN(n)) return 250;
+      return Math.max(12, Math.min(488, ((90 - n) / 180) * 500));
+    },
+
+    mapPointRadius(events) {
+      const ratio = Math.min(1, (events || 1) / this.secDemoMapMax);
+      return +(5 + ratio * 10).toFixed(1);
     },
 
     async saveSecuritySettings() {
@@ -2274,22 +2446,26 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
       }
     },
 
-    async banIpSubmit(customIp = null) {
+    async banIpSubmit(customIp = null, customMinutes = null, customReason = null) {
       const ip = customIp || this.banForm.ip.trim();
       if (!ip) {
         this.toast('Vui lòng nhập địa chỉ IP hợp lệ', 'error');
         return;
       }
+      const minutes = customMinutes !== null
+        ? Number(customMinutes)
+        : (customIp ? 60 : Number(this.banForm.minutes ?? 60));
+      const reason = customReason || (customIp ? 'quick_ban_from_log' : (this.banForm.reason || 'manual_admin_ban'));
       try {
         await this.api('/admin/security/ban', {
           method: 'POST',
           body: JSON.stringify({
             ip,
-            minutes: customIp ? 60 : Number(this.banForm.minutes || 60),
-            reason: customIp ? 'quick_ban_from_log' : (this.banForm.reason || 'manual_admin_ban'),
+            minutes,
+            reason,
           }),
         });
-        this.toast(`Đã chặn IP ${ip}`);
+        this.toast(`Đã chặn IP ${ip}` + (minutes === 0 ? ' (vĩnh viễn)' : ` (${minutes} phút)`));
         if (!customIp) this.banForm.ip = '';
         this.loadSecurity();
         this.loadStats();
