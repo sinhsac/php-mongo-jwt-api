@@ -4,7 +4,8 @@
 [![Free Cloud](https://img.shields.io/badge/Hosted%20Cloud-Free%20Forever-10B981)](https://hotrogiaiphapso.info/dashboard/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/atlas)
+[![MongoDB](https://img.shields.io/badge/MongoDB-7%20%2F%20Atlas-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Docker](https://img.shields.io/badge/Docker-GHCR%20Package-2496ED?logo=docker&logoColor=white)](https://github.com/sinhsac/php-mongo-jwt-api/pkgs/container/php-mongo-jwt-api)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0-6BA539?logo=openapiinitiative&logoColor=white)](https://hotrogiaiphapso.info/docs)
 [![Official SDK](https://img.shields.io/badge/Official%20SDK-TypeScript%20%2F%20JS-3178C6?logo=typescript&logoColor=white)](https://github.com/sinhsac/dynamic-api-sdk)
 
@@ -140,7 +141,49 @@ track('events', { name: 'signup_click', plan: 'free' });
 
 ## Self-Hosting Guide
 
-### Requirements
+### Option A: Docker & Docker Compose (Recommended — 1-Minute Deploy)
+
+Pre-built multi-architecture images (`linux/amd64`, `linux/arm64`) are automatically published via GitHub Actions to **GitHub Container Registry (`ghcr.io`)**:
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/sinhsac/php-mongo-jwt-api.git
+cd php-mongo-jwt-api
+
+# 2. Configure environment variables (set a strong JWT_SECRET & MONGO_ROOT_PASSWORD!)
+cp .env.example .env
+# Generate a 64-char hex secret:
+openssl rand -hex 32
+nano .env
+
+# 3. Pull the pre-built image & start API + MongoDB 7 (indexes are auto-initialized!)
+docker compose pull
+docker compose up -d
+```
+
+Open **`http://localhost:8080/dashboard/`** (the first account you register automatically becomes **`admin`**) and **`http://localhost:8080/docs`** for Interactive API Docs.
+
+#### Build Locally Instead of Pulling GHCR
+```bash
+docker compose up -d --build
+```
+
+#### Optional Docker Compose Profiles
+`docker-compose.yml` includes built-in optional services (disabled by default so they use zero RAM unless enabled):
+
+| Profile | Service | Command | Purpose |
+| --- | --- | --- | --- |
+| `https` | **Caddy 2** (`80/443`) | `docker compose --profile https up -d` | Automatic Let's Encrypt HTTPS reverse proxy using `DOMAIN` in `.env` |
+| `tools` | **Mongo Express** (`127.0.0.1:8081`) | `docker compose --profile tools up -d` | Web UI to inspect MongoDB collections locally |
+| `mail` | **Mailpit** (`127.0.0.1:8025`) | `docker compose --profile mail up -d` | Local SMTP trap (`mailpit:1025`) to test invite & alert emails |
+
+> **Using external MongoDB Atlas with Docker?** Just set `MONGODB_URI=mongodb+srv://...` in `.env` and start only the API container: `docker compose up -d --no-deps api`.
+
+---
+
+### Option B: Bare-Metal / Shared Hosting (Apache + PHP)
+
+#### Requirements
 
 - **PHP** `>= 8.1` with extensions: `mongodb`, `json`, `mbstring`, `openssl`
 - **Apache2** with `mod_rewrite` and `AllowOverride All` (or Nginx with equivalent front-controller rewrite)
@@ -256,8 +299,12 @@ Explore and test every endpoint live at **[https://hotrogiaiphapso.info/docs](ht
 
 ```text
 php-mongo-jwt-api/
-├── config.inc.php.example       # Primary config template
-├── .env.example                 # Optional environment override template
+├── Dockerfile                   # Multi-stage PHP 8.3 + Apache + ext-mongodb + GD + OPcache
+├── docker-compose.yml           # Full stack: API + MongoDB 7 + optional Caddy/Mongo Express/Mailpit
+├── docker/                      # Apache vhost, PHP production ini, Caddyfile, entrypoint.sh
+├── .github/workflows/           # CI/CD: PHP lint, Compose smoke-test, multi-arch GHCR publish
+├── config.inc.php.example       # Primary bare-metal config template
+├── .env.example                 # Docker & environment variable template
 ├── composer.json                # Dependencies (mongodb/mongodb, firebase/php-jwt, phpdotenv)
 ├── openapi.yaml                 # OpenAPI 3.0 specification
 ├── docs/screenshots/            # Live UI screenshots

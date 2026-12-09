@@ -1,0 +1,136 @@
+services:
+  # ============================================================================
+  # 1. Dynamic API Platform (PHP 8.3 + Apache + Anti-DDoS Shield + Dashboard UI)
+  # ============================================================================
+  api:
+    image: ${API_IMAGE:-ghcr.io/sinhsac/php-mongo-jwt-api:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dynamic-api
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://admin:change_this_strong_mongo_password_now@mongo:27017/dynamic_api?authSource=admin}
+      MONGODB_DB: ${MONGODB_DB:-dynamic_api}
+      JWT_SECRET: ${JWT_SECRET:-change-this-to-a-very-long-random-secret-key-at-least-32-chars}
+      JWT_EXP: ${JWT_EXP:-86400}
+      BASE_PATH: ${BASE_PATH:-}
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1,::1,172.16.0.0/12}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      ALLOW_LOCAL_SMTP: ${ALLOW_LOCAL_SMTP:-false}
+      AUTO_INIT_INDEXES: ${AUTO_INIT_INDEXES:-true}
+    volumes:
+      - api_storage:/var/www/html/storage
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - api_net
+
+  # ============================================================================
+  # 2. MongoDB 7 Database (Authenticated, Persistent, Internal Network Only)
+  # ============================================================================
+  mongo:
+    image: mongo:7
+    container_name: dynamic-api-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-change_this_strong_mongo_password_now}
+      MONGO_INITDB_DATABASE: ${MONGODB_DB:-dynamic_api}
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - api_net
+
+  # ============================================================================
+  # 3. Optional: Automatic HTTPS Reverse Proxy (Caddy + Let's Encrypt)
+  #    Enable with: docker compose --profile https up -d
+  # ============================================================================
+  caddy:
+    image: caddy:2-alpine
+    container_name: dynamic-api-caddy
+    restart: unless-stopped
+    profiles: ["https"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - api_net
+
+  # ============================================================================
+  # 4. Optional: Mongo Express Web UI (Localhost-bound DB Inspector)
+  #    Enable with: docker compose --profile tools up -d
+  # ============================================================================
+  mongo-express:
+    image: mongo-express:latest
+    container_name: dynamic-api-mongo-express
+    restart: unless-stopped
+    profiles: ["tools"]
+    ports:
+      - "127.0.0.1:${MONGO_EXPRESS_PORT:-8081}:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: ${MONGODB_URI:-mongodb://admin:change_this_strong_mongo_password_now@mongo:27017/?authSource=admin}
+      ME_CONFIG_BASICAUTH: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: ${MONGO_EXPRESS_USER:-admin}
+      ME_CONFIG_BASICAUTH_PASSWORD: ${MONGO_EXPRESS_PASSWORD:-change_me_mongo_express}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - api_net
+
+  # ============================================================================
+  # 5. Optional: Mailpit SMTP Catcher (Test Invite/Transactional Emails Locally)
+  #    Enable with: docker compose --profile mail up -d
+  #    Then configure Admin Mailer SMTP host = mailpit, port = 1025
+  # ============================================================================
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: dynamic-api-mailpit
+    restart: unless-stopped
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    networks:
+      - api_net
+
+volumes:
+  api_storage:
+  mongo_data:
+  mongo_config:
+  caddy_data:
+  caddy_config:
+
+networks:
+  api_net:
+    driver: bridge

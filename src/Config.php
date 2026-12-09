@@ -20,52 +20,72 @@ class Config
             }
         }
 
-        // 2. Optional: .env overrides (if dotenv available and .env exists)
+        // 2. Optional: load .env file if present
         if (file_exists($rootDir . '/.env') && class_exists(\Dotenv\Dotenv::class)) {
             $dotenv = \Dotenv\Dotenv::createImmutable($rootDir);
             $dotenv->safeLoad();
-            $envMap = [
-                'mongodb_uri' => 'MONGODB_URI',
-                'mongodb_db'  => 'MONGODB_DB',
-                'jwt_secret'  => 'JWT_SECRET',
-                'jwt_exp'     => 'JWT_EXP',
-                'base_path'   => 'BASE_PATH',
-                'app_env'     => 'APP_ENV',
-                'app_debug'   => 'APP_DEBUG',
-            ];
-            foreach ($envMap as $key => $envKey) {
-                $val = $_ENV[$envKey] ?? getenv($envKey);
-                if ($val !== false && $val !== null && $val !== '') {
-                    $cfg[$key] = $val;
-                }
+        }
+
+        // 3. Environment variable overrides (Docker / Kubernetes / .env support)
+        $envMap = [
+            'mongodb_uri'      => 'MONGODB_URI',
+            'mongodb_db'       => 'MONGODB_DB',
+            'jwt_secret'       => 'JWT_SECRET',
+            'jwt_exp'          => 'JWT_EXP',
+            'base_path'        => 'BASE_PATH',
+            'app_env'          => 'APP_ENV',
+            'app_debug'        => 'APP_DEBUG',
+            'app_url'          => 'APP_URL',
+            'allow_local_smtp' => 'ALLOW_LOCAL_SMTP',
+        ];
+        foreach ($envMap as $key => $envKey) {
+            $val = $_ENV[$envKey] ?? getenv($envKey);
+            if ($val !== false && $val !== null && $val !== '') {
+                $cfg[$key] = $val;
+            }
+        }
+
+        $csvEnvMap = [
+            'trusted_proxies' => 'TRUSTED_PROXIES',
+            'cors_origins'    => 'CORS_ORIGINS',
+            'allowed_hosts'   => 'ALLOWED_HOSTS',
+        ];
+        foreach ($csvEnvMap as $key => $envKey) {
+            $val = $_ENV[$envKey] ?? getenv($envKey);
+            if ($val !== false && $val !== null && trim((string)$val) !== '') {
+                $cfg[$key] = array_values(array_filter(
+                    array_map('trim', explode(',', (string)$val)),
+                    static fn(string $item): bool => $item !== ''
+                ));
             }
         }
 
         // Defaults
         self::$config = array_merge([
-            'mongodb_uri'     => '',
-            'mongodb_db'      => 'dynamic_api',
-            'jwt_secret'      => '',
-            'jwt_exp'         => 86400,
-            'base_path'       => '',
-            'app_env'         => 'production',
-            'app_debug'       => false,
+            'mongodb_uri'      => '',
+            'mongodb_db'       => 'dynamic_api',
+            'jwt_secret'       => '',
+            'jwt_exp'          => 86400,
+            'base_path'        => '',
+            'app_env'          => 'production',
+            'app_debug'        => false,
             // Reverse proxy IPs/CIDRs trusted for X-Forwarded-For / CF-Connecting-IP (e.g. ['127.0.0.1'])
-            'trusted_proxies' => [],
+            'trusted_proxies'  => [],
             // Allowed origins for private JWT endpoints (empty = same-origin / non-browser clients allowed; ['*'] = allow all)
-            'cors_origins'    => [],
+            'cors_origins'     => [],
             // Optional canonical public base URL (e.g. 'https://hotrogiaiphapso.info') to prevent Host Header Injection
-            'app_url'         => '',
+            'app_url'          => '',
             // Optional allowlist of valid Host headers (e.g. ['hotrogiaiphapso.info'])
-            'allowed_hosts'   => [],
+            'allowed_hosts'    => [],
             // Set true only if using a local MTA (127.0.0.1) for SMTP
             'allow_local_smtp' => false,
         ], $cfg);
 
         // Normalize
-        self::$config['base_path'] = rtrim((string)self::$config['base_path'], '/');
-        self::$config['jwt_exp']   = (int)self::$config['jwt_exp'];
-        self::$config['app_debug'] = filter_var(self::$config['app_debug'], FILTER_VALIDATE_BOOLEAN);
+        self::$config['base_path']        = rtrim((string)self::$config['base_path'], '/');
+        self::$config['jwt_exp']          = (int)self::$config['jwt_exp'];
+        self::$config['app_debug']        = filter_var(self::$config['app_debug'], FILTER_VALIDATE_BOOLEAN);
+        self::$config['allow_local_smtp'] = filter_var(self::$config['allow_local_smtp'], FILTER_VALIDATE_BOOLEAN);
 
         if (empty(self::$config['mongodb_uri'])) {
             throw new \RuntimeException('mongodb_uri is required. Create config.inc.php from config.inc.php.example');

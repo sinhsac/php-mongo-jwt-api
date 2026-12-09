@@ -1,0 +1,11 @@
+# Automatic HTTPS reverse proxy (enabled with: docker compose --profile https up -d)
+{$DOMAIN:localhost} {
+    encode zstd gzip
+
+    reverse_proxy api:80 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
