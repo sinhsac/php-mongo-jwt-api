@@ -61,4 +61,19 @@ Database::webhookDeliveries()->createIndex(['user_id' => 1, 'created_at' => -1])
 // Auto-expire delivery logs after 30 days (TTL index)
 Database::webhookDeliveries()->createIndex(['created_at' => 1], ['expireAfterSeconds' => 2592000]);
 
+// Passkeys (WebAuthn / FIDO2)
+Database::passkeys()->createIndex(['credential_id' => 1], ['unique' => true]);
+Database::passkeys()->createIndex(['user_id' => 1, 'created_at' => -1]);
+
+// OAuth 2.0 / OIDC SSO
+Database::oauthClients()->createIndex(['client_id' => 1], ['unique' => true]);
+Database::oauthClients()->createIndex(['user_id' => 1, 'created_at' => -1]);
+Database::oauthCodes()->createIndex(['code_hash' => 1], ['unique' => true]);
+Database::oauthCodes()->createIndex(['expires_at' => 1], ['expireAfterSeconds' => 0]);
+Database::oauthTokens()->createIndex(['token_hash' => 1], ['unique' => true]);
+Database::oauthTokens()->createIndex(['user_id' => 1, 'client_id' => 1]);
+Database::oauthTokens()->createIndex(['family_id' => 1]);
+Database::oauthTokens()->createIndex(['expires_at' => 1], ['expireAfterSeconds' => 0]);
+Database::oauthConsents()->createIndex(['user_id' => 1, 'client_id' => 1], ['unique' => true]);
+
 echo "All MongoDB indexes ensured successfully.\n";

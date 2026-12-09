@@ -22,6 +22,8 @@ use App\Controllers\ProjectController;
 use App\Controllers\InviteController;
 use App\Controllers\FormController;
 use App\Controllers\MailController;
+use App\Controllers\OAuthController;
+use App\Controllers\PasskeyController;
 use App\Controllers\PlanRequestController;
 use App\Security\ClientIp;
 use App\Security\InputSanitizer;
@@ -134,6 +136,32 @@ function requireAuth(): array
     $payload['username'] = $live['username'];
     $payload['plan'] = $live['role'] === 'admin' ? 'business' : $live['plan'];
 
+    return $payload;
+}
+
+function optionalAuth(): ?array
+{
+    $token = getBearerToken();
+    if (!$token) {
+        return null;
+    }
+    $payload = JwtService::decode($token);
+    if (!$payload || empty($payload['sub'])) {
+        return null;
+    }
+    $sub = (string)$payload['sub'];
+    $jti = isset($payload['jti']) ? (string)$payload['jti'] : null;
+    $iat = (int)($payload['iat'] ?? 0);
+    if (TokenRevocation::isTokenRevoked($jti) || TokenRevocation::isIssuedBeforeInvalidation($sub, $iat, $jti)) {
+        return null;
+    }
+    $live = getLiveUserStatus($sub);
+    if (!$live || ($live['status'] ?? 'active') !== 'active') {
+        return null;
+    }
+    $payload['role'] = $live['role'];
+    $payload['username'] = $live['username'];
+    $payload['plan'] = $live['role'] === 'admin' ? 'business' : $live['plan'];
     return $payload;
 }
 
@@ -288,6 +316,29 @@ if (($method === 'GET' || $method === 'HEAD') && preg_match('#^/f/([a-z0-9][a-z0
         exit;
     }
     Response::error('Hosted form page not found', 404);
+}
+
+// ---------- OpenID Connect Discovery & JWKS ----------
+if ($path === '/.well-known/openid-configuration' && ($method === 'GET' || $method === 'HEAD')) {
+    OAuthController::openidConfiguration();
+}
+if ($path === '/.well-known/jwks.json' && ($method === 'GET' || $method === 'HEAD')) {
+    OAuthController::jwks();
+}
+
+// ---------- Hosted OAuth 2.0 / OIDC SSO Login & Consent Page (/oauth/authorize) ----------
+if ($path === '/oauth/authorize' && ($method === 'GET' || $method === 'HEAD')) {
+    $oauthFile = __DIR__ . '/oauth.html';
+    if (file_exists($oauthFile)) {
+        SecurityHeaders::apply(true);
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Content-Type: text/html; charset=utf-8');
+        if ($method === 'GET') {
+            readfile($oauthFile);
+        }
+        exit;
+    }
+    Response::error('OAuth authorize page not found', 404);
 }
 
 // ---------- OpenAPI ----------
@@ -612,6 +663,93 @@ if (str_starts_with($path, '/public/')) {
 try {
     if ($method === 'GET' && $path === '/auth/challenge') {
         AuthController::challenge();
+    }
+
+    // WebAuthn / FIDO2 Passkeys (Public Passwordless Login + Authenticated Management)
+    if ($method === 'POST' && $path === '/auth/passkeys/login/options') {
+        PasskeyController::loginOptions(InputSanitizer::readJsonBody(8192, 4));
+    }
+    if ($method === 'POST' && $path === '/auth/passkeys/login/verify') {
+        PasskeyController::loginVerify(InputSanitizer::readJsonBody(32768, 6));
+    }
+    if ($method === 'GET' && $path === '/auth/passkeys') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 90, 60, $clientIp);
+        PasskeyController::list($user);
+    }
+    if ($method === 'POST' && $path === '/auth/passkeys/register/options') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 30, 60, $clientIp);
+        PasskeyController::registerOptions($user);
+    }
+    if ($method === 'POST' && $path === '/auth/passkeys/register/verify') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 30, 60, $clientIp);
+        PasskeyController::registerVerify($user, InputSanitizer::readJsonBody(32768, 6));
+    }
+    if (preg_match('#^/auth/passkeys/([a-f0-9]{24})$#', $path, $m)) {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        if ($method === 'PATCH' || $method === 'PUT') {
+            PasskeyController::rename($user, $m[1], InputSanitizer::readJsonBody(4096, 4));
+        }
+        if ($method === 'DELETE') {
+            PasskeyController::delete($user, $m[1]);
+        }
+    }
+
+    // OAuth 2.0 & OpenID Connect (OIDC) SSO Protocol Endpoints
+    if ($method === 'GET' && $path === '/oauth/authorize/context') {
+        OAuthController::authorizeContext(optionalAuth());
+    }
+    if ($method === 'POST' && $path === '/oauth/authorize/approve') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        OAuthController::authorizeApprove($user, InputSanitizer::readJsonBody(16384, 4));
+    }
+    if ($method === 'POST' && $path === '/oauth/authorize/deny') {
+        OAuthController::authorizeDeny(InputSanitizer::readJsonBody(16384, 4));
+    }
+    if ($method === 'POST' && $path === '/oauth/token') {
+        OAuthController::token();
+    }
+    if (($method === 'GET' || $method === 'POST') && $path === '/oauth/userinfo') {
+        OAuthController::userinfo();
+    }
+    if ($method === 'POST' && $path === '/oauth/revoke') {
+        OAuthController::revoke();
+    }
+    if ($method === 'POST' && $path === '/oauth/introspect') {
+        OAuthController::introspect();
+    }
+
+    // OAuth Apps (Clients) & User Connected Apps (Consents) Management
+    if ($path === '/oauth/clients') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 90, 60, $clientIp);
+        if ($method === 'GET')  OAuthController::listClients($user);
+        if ($method === 'POST') OAuthController::createClient($user, InputSanitizer::readJsonBody(32768));
+    }
+    if ($method === 'POST' && preg_match('#^/oauth/clients/([a-f0-9]{24})/rotate$#', $path, $m)) {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 30, 60, $clientIp);
+        OAuthController::rotateClientSecret($user, $m[1]);
+    }
+    if (preg_match('#^/oauth/clients/([a-f0-9]{24})$#', $path, $m)) {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 90, 60, $clientIp);
+        if ($method === 'PUT' || $method === 'PATCH') OAuthController::updateClient($user, $m[1], InputSanitizer::readJsonBody(32768));
+        if ($method === 'DELETE') OAuthController::deleteClient($user, $m[1]);
+    }
+    if ($method === 'GET' && $path === '/oauth/consents') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 90, 60, $clientIp);
+        OAuthController::listConsents($user);
+    }
+    if ($method === 'DELETE' && preg_match('#^/oauth/consents/([a-zA-Z0-9_\-]{6,64})$#', $path, $m)) {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        OAuthController::revokeConsent($user, $m[1]);
     }
 
     if ($method === 'POST' && $path === '/register') {

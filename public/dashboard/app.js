@@ -365,10 +365,37 @@ function app() {
     pgTime: '',
     pgLoading: false,
 
-    // Profile: Change password
+    // Profile: Change password, Passkeys & Connected SSO Apps
     pwForm: { current_password: '', new_password: '', confirm_password: '' },
     pwLoading: false,
     showToken: false,
+    supportsPasskey: typeof window.PublicKeyCredential !== 'undefined',
+    passkeys: [],
+    passkeyLoading: false,
+    passkeyName: '',
+    passkeyRpId: '',
+    oauthConsents: [],
+
+    // OAuth 2.0 / OIDC SSO Apps
+    oauthClients: [],
+    oauthEndpoints: {},
+    oauthLoading: false,
+    oauthModal: false,
+    editingOAuthId: null,
+    createdOAuthSecret: '',
+    oauthError: '',
+    oauthForm: {
+      name: '',
+      description: '',
+      homepage_url: '',
+      logo_url: '',
+      client_type: 'confidential',
+      redirectUrisText: '',
+      allowed_scopes: ['openid', 'profile', 'email', 'plan', 'offline_access'],
+      trusted: false,
+    },
+    oauthGuideClient: null,
+    oauthGuideTab: 'nextauth',
 
     // Toast & Confirm
     toasts: [],
@@ -381,6 +408,7 @@ function app() {
       { id: 'data', labelKey: 'menu_data', short: 'Data', adminOnly: false },
       { id: 'live', labelKey: 'menu_live', short: 'Live', adminOnly: false },
       { id: 'webhooks', labelKey: 'menu_webhooks', short: 'Hooks', adminOnly: false },
+      { id: 'oauth', labelKey: 'menu_oauth', short: 'SSO', adminOnly: false },
       { id: 'playground', labelKey: 'menu_playground', short: 'API', adminOnly: false },
       { id: 'users', labelKey: 'menu_users', short: 'Users', adminOnly: true },
       { id: 'invites', labelKey: 'menu_invites', short: 'Invites', adminOnly: true },
@@ -1023,6 +1051,78 @@ function app() {
       }
     },
 
+    b64urlToBytes(b64url) {
+      const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+      const b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+      const raw = atob(b64);
+      const out = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+      return out;
+    },
+
+    bytesToB64url(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    },
+
+    async doPasskeyLogin() {
+      if (!this.supportsPasskey) {
+        this.authError = 'Trình duyệt của bạn chưa hỗ trợ Passkey (WebAuthn).';
+        return;
+      }
+      this.loading = true;
+      this.authError = '';
+      try {
+        const opts = await this.api('/auth/passkeys/login/options', {
+          method: 'POST',
+          body: JSON.stringify({ username: (this.form.username || '').trim() }),
+        });
+        const pk = opts.publicKey;
+        const credential = await navigator.credentials.get({
+          publicKey: {
+            challenge: this.b64urlToBytes(pk.challenge),
+            rpId: pk.rpId,
+            timeout: pk.timeout || 60000,
+            userVerification: pk.userVerification || 'preferred',
+            allowCredentials: (pk.allowCredentials || []).map((c) => ({
+              type: 'public-key',
+              id: this.b64urlToBytes(c.id),
+              transports: c.transports,
+            })),
+          },
+        });
+        if (!credential) throw new Error('Đã hủy xác thực Passkey.');
+
+        const data = await this.api('/auth/passkeys/login/verify', {
+          method: 'POST',
+          body: JSON.stringify({
+            challenge_id: opts.challenge_id,
+            id: credential.id,
+            rawId: this.bytesToB64url(credential.rawId),
+            response: {
+              clientDataJSON: this.bytesToB64url(credential.response.clientDataJSON),
+              authenticatorData: this.bytesToB64url(credential.response.authenticatorData),
+              signature: this.bytesToB64url(credential.response.signature),
+            },
+          }),
+        });
+        this.token = data.token;
+        this.user = data.user;
+        localStorage.setItem('api_token', this.token);
+        localStorage.setItem('api_user', JSON.stringify(this.user));
+        this.toast(`Đăng nhập thành công bằng Passkey (${data.passkey || 'WebAuthn'})!`);
+        this.loadAllInitial();
+      } catch (e) {
+        this.authError = e.name === 'NotAllowedError'
+          ? 'Đã hủy hoặc hết thời gian xác thực Passkey.'
+          : e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
     async doRegister() {
       if (!this.challenge || !this.challenge.registration_enabled) {
         this.authError = 'Đăng ký công khai hiện đang tạm đóng.';
@@ -1119,6 +1219,13 @@ function app() {
       if (id === 'webhooks') {
         this.loadWebhooks();
         this.loadWebhookDeliveries();
+      }
+      if (id === 'oauth') {
+        this.loadOAuthClients();
+      }
+      if (id === 'profile') {
+        this.loadPasskeys();
+        this.loadOAuthConsents();
       }
       if (id === 'live') {
         this.startLiveMonitor();
@@ -2605,6 +2712,254 @@ document.getElementById('contact-form').addEventListener('submit', async (e) => 
       } finally {
         this.pwLoading = false;
       }
+    },
+
+    // ---------- Passkeys (WebAuthn / FIDO2) ----------
+    async loadPasskeys() {
+      try {
+        const res = await this.api('/auth/passkeys');
+        this.passkeys = res.data || [];
+        this.passkeyRpId = res.rp_id || '';
+      } catch {}
+    },
+
+    async registerPasskey() {
+      if (!this.supportsPasskey) {
+        this.toast('Trình duyệt của bạn không hỗ trợ Passkey (WebAuthn).', 'error');
+        return;
+      }
+      this.passkeyLoading = true;
+      try {
+        const opts = await this.api('/auth/passkeys/register/options', { method: 'POST', body: '{}' });
+        const pk = opts.publicKey;
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            rp: pk.rp,
+            user: {
+              id: this.b64urlToBytes(pk.user.id),
+              name: pk.user.name,
+              displayName: pk.user.displayName,
+            },
+            challenge: this.b64urlToBytes(pk.challenge),
+            pubKeyCredParams: pk.pubKeyCredParams,
+            timeout: pk.timeout || 60000,
+            attestation: pk.attestation || 'none',
+            excludeCredentials: (pk.excludeCredentials || []).map((c) => ({
+              type: 'public-key',
+              id: this.b64urlToBytes(c.id),
+              transports: c.transports,
+            })),
+            authenticatorSelection: pk.authenticatorSelection,
+          },
+        });
+        if (!cred) throw new Error('Đã hủy tạo Passkey.');
+
+        const transports = typeof cred.response.getTransports === 'function' ? cred.response.getTransports() : [];
+        await this.api('/auth/passkeys/register/verify', {
+          method: 'POST',
+          body: JSON.stringify({
+            challenge_id: opts.challenge_id,
+            name: (this.passkeyName || '').trim(),
+            transports,
+            response: {
+              clientDataJSON: this.bytesToB64url(cred.response.clientDataJSON),
+              attestationObject: this.bytesToB64url(cred.response.attestationObject),
+            },
+          }),
+        });
+        this.passkeyName = '';
+        this.toast('Đã đăng ký Passkey mới thành công!');
+        this.loadPasskeys();
+      } catch (e) {
+        const msg = e.name === 'InvalidStateError'
+          ? 'Thiết bị này đã được đăng ký Passkey cho tài khoản rồi.'
+          : (e.name === 'NotAllowedError' ? 'Đã hủy hoặc hết thời gian xác thực thiết bị.' : e.message);
+        this.toast(msg, 'error');
+      } finally {
+        this.passkeyLoading = false;
+      }
+    },
+
+    deletePasskey(pk) {
+      this.askConfirm('Xóa Passkey?', `Gỡ Passkey "${pk.name}" khỏi tài khoản của bạn?`, async () => {
+        try {
+          await this.api('/auth/passkeys/' + pk.id, { method: 'DELETE' });
+          this.toast('Đã xóa Passkey');
+          this.loadPasskeys();
+        } catch (e) {
+          this.toast(e.message, 'error');
+        }
+      });
+    },
+
+    // ---------- OAuth 2.0 / OIDC SSO Apps & Consents ----------
+    async loadOAuthClients() {
+      this.oauthLoading = true;
+      try {
+        const res = await this.api('/oauth/clients');
+        this.oauthClients = res.data || [];
+        this.oauthEndpoints = res.endpoints || {};
+      } catch (e) {
+        this.toast(e.message, 'error');
+      } finally {
+        this.oauthLoading = false;
+      }
+    },
+
+    openOAuthModal(existing = null) {
+      this.oauthError = '';
+      this.createdOAuthSecret = '';
+      if (existing) {
+        this.editingOAuthId = existing.id;
+        this.oauthForm = {
+          name: existing.name || '',
+          description: existing.description || '',
+          homepage_url: existing.homepage_url || '',
+          logo_url: existing.logo_url || '',
+          client_type: existing.client_type || 'confidential',
+          redirectUrisText: Array.isArray(existing.redirect_uris) ? existing.redirect_uris.join('\n') : '',
+          allowed_scopes: Array.isArray(existing.allowed_scopes) && existing.allowed_scopes.length
+            ? [...existing.allowed_scopes]
+            : ['openid', 'profile', 'email'],
+          trusted: !!existing.trusted,
+        };
+      } else {
+        this.editingOAuthId = null;
+        this.oauthForm = {
+          name: '',
+          description: '',
+          homepage_url: '',
+          logo_url: '',
+          client_type: 'confidential',
+          redirectUrisText: '',
+          allowed_scopes: ['openid', 'profile', 'email', 'plan', 'offline_access'],
+          trusted: false,
+        };
+      }
+      this.oauthModal = true;
+    },
+
+    toggleOAuthScope(sc) {
+      const idx = this.oauthForm.allowed_scopes.indexOf(sc);
+      if (idx >= 0) {
+        if (this.oauthForm.allowed_scopes.length > 1) this.oauthForm.allowed_scopes.splice(idx, 1);
+      } else {
+        this.oauthForm.allowed_scopes.push(sc);
+      }
+    },
+
+    async saveOAuthClient() {
+      this.loading = true;
+      this.oauthError = '';
+      const redirectUris = this.oauthForm.redirectUrisText
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const body = {
+        name: this.oauthForm.name.trim(),
+        description: this.oauthForm.description.trim(),
+        homepage_url: this.oauthForm.homepage_url.trim(),
+        logo_url: this.oauthForm.logo_url.trim(),
+        client_type: this.oauthForm.client_type,
+        redirect_uris: redirectUris,
+        allowed_scopes: this.oauthForm.allowed_scopes,
+        trusted: this.user?.role === 'admin' ? !!this.oauthForm.trusted : false,
+      };
+      try {
+        if (this.editingOAuthId) {
+          await this.api('/oauth/clients/' + this.editingOAuthId, { method: 'PATCH', body: JSON.stringify(body) });
+          this.toast('Đã cập nhật OAuth App!');
+          this.oauthModal = false;
+        } else {
+          const res = await this.api('/oauth/clients', { method: 'POST', body: JSON.stringify(body) });
+          if (res.data?.client_secret) {
+            this.createdOAuthSecret = res.data.client_secret;
+          } else {
+            this.oauthModal = false;
+          }
+          this.toast('Đã tạo OAuth App mới!');
+        }
+        this.loadOAuthClients();
+      } catch (e) {
+        this.oauthError = e.message;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    rotateOAuthSecret(c) {
+      this.askConfirm('Xoay vòng Client Secret?', `Client Secret cũ của "${c.name}" sẽ ngừng hoạt động ngay lập tức.`, async () => {
+        try {
+          const res = await this.api('/oauth/clients/' + c.id + '/rotate', { method: 'POST' });
+          this.editingOAuthId = c.id;
+          this.createdOAuthSecret = res.data?.client_secret || '';
+          this.oauthModal = true;
+          this.toast('Đã tạo Client Secret mới!');
+          this.loadOAuthClients();
+        } catch (e) {
+          this.toast(e.message, 'error');
+        }
+      });
+    },
+
+    async toggleOAuthEnabled(c) {
+      try {
+        await this.api('/oauth/clients/' + c.id, { method: 'PATCH', body: JSON.stringify({ enabled: !c.enabled }) });
+        c.enabled = !c.enabled;
+        this.toast(c.enabled ? 'Đã bật OAuth App' : 'Đã tạm tắt OAuth App');
+      } catch (e) {
+        this.toast(e.message, 'error');
+      }
+    },
+
+    deleteOAuthClient(c) {
+      this.askConfirm('Xóa OAuth App?', `Xóa "${c.name}" và thu hồi toàn bộ phiên SSO liên quan?`, async () => {
+        try {
+          await this.api('/oauth/clients/' + c.id, { method: 'DELETE' });
+          this.toast('Đã xóa OAuth App');
+          this.loadOAuthClients();
+        } catch (e) {
+          this.toast(e.message, 'error');
+        }
+      });
+    },
+
+    openOAuthGuide(c) {
+      this.oauthGuideClient = c;
+      this.oauthGuideTab = c.client_type === 'public' ? 'spa' : 'nextauth';
+    },
+
+    oauthSnippet(c, tab) {
+      if (!c) return '';
+      const iss = this.oauthEndpoints.issuer || this.originBase;
+      const redirect = (c.redirect_uris && c.redirect_uris[0]) || 'https://yourapp.com/auth/callback';
+      const scopes = (c.allowed_scopes || ['openid', 'profile', 'email']).join(' ');
+      if (tab === 'nextauth') {
+        return `// NextAuth.js / Auth.js (OIDC Provider)\n{\n  id: "dynamic-api-sso",\n  name: "Dynamic API",\n  type: "oidc",\n  issuer: "${iss}",\n  clientId: "${c.client_id}",\n  clientSecret: process.env.SSO_CLIENT_SECRET,\n  authorization: { params: { scope: "${scopes}" } }\n}`;
+      }
+      if (tab === 'spa') {
+        return `// 1. Tạo PKCE verifier + S256 challenge trên trình duyệt\nconst verifier = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))\n  .replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');\nconst digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));\nconst challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))\n  .replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');\nsessionStorage.setItem('pkce_verifier', verifier);\n\n// 2. Chuyển hướng người dùng sang màn hình SSO (hỗ trợ cả Passkey!)\nconst url = "${iss}/oauth/authorize?" + new URLSearchParams({\n  client_id: "${c.client_id}",\n  redirect_uri: "${redirect}",\n  response_type: "code",\n  scope: "${scopes}",\n  state: crypto.randomUUID(),\n  code_challenge: challenge,\n  code_challenge_method: "S256"\n});\nlocation.href = url;`;
+      }
+      return `# Bước 1: Chuyển hướng trình duyệt người dùng tới:\n${iss}/oauth/authorize?client_id=${c.client_id}&redirect_uri=${encodeURIComponent(redirect)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=random123\n\n# Bước 2: Đổi authorization code lấy access_token + id_token:\ncurl -X POST "${iss}/oauth/token" \\\n  -H "Content-Type: application/x-www-form-urlencoded" \\\n  -d "grant_type=authorization_code" \\\n  -d "client_id=${c.client_id}" \\\n  -d "client_secret=YOUR_CLIENT_SECRET" \\\n  -d "redirect_uri=${redirect}" \\\n  -d "code=CODE_FROM_CALLBACK"\n\n# Bước 3: Lấy thông tin người dùng (UserInfo):\ncurl "${iss}/oauth/userinfo" \\\n  -H "Authorization: Bearer ACCESS_TOKEN"`;
+    },
+
+    async loadOAuthConsents() {
+      try {
+        const res = await this.api('/oauth/consents');
+        this.oauthConsents = res.data || [];
+      } catch {}
+    },
+
+    revokeOAuthConsent(c) {
+      this.askConfirm('Thu hồi quyền SSO?', `Ngắt kết nối ứng dụng "${c.app_name}" khỏi tài khoản của bạn?`, async () => {
+        try {
+          await this.api('/oauth/consents/' + encodeURIComponent(c.client_id), { method: 'DELETE' });
+          this.toast(`Đã thu hồi quyền của ${c.app_name}`);
+          this.loadOAuthConsents();
+        } catch (e) {
+          this.toast(e.message, 'error');
+        }
+      });
     },
 
     // ---------- Formatters ----------

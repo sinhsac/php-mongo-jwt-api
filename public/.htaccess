@@ -13,7 +13,8 @@ RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteCond %{REQUEST_METHOD} ^(TRACE|TRACK|CONNECT)$ [NC]
 RewriteRule .* - [F,L]
 
-# Block dotfiles and sensitive backup/config extensions
+# Block dotfiles and sensitive backup/config extensions (allow /.well-known/ for OIDC Discovery & JWKS)
+RewriteCond %{REQUEST_URI} !^/\.well-known/
 RewriteRule "(^|/)\." - [F,L]
 RewriteRule "\.(env|ini|log|sh|bak|sql|zip|tar|gz|yml|lock)$" - [F,L]
 
@@ -21,6 +22,7 @@ RewriteRule "\.(env|ini|log|sh|bak|sql|zip|tar|gz|yml|lock)$" - [F,L]
 RewriteRule ^landing\.html$ / [R=301,L]
 RewriteRule ^docs\.html$ /docs [R=301,L]
 RewriteRule ^form\.html$ / [R=301,L]
+RewriteRule ^oauth\.html$ / [R=301,L]
 
 # Serve real files or directories (e.g. /dashboard/)
 RewriteCond %{REQUEST_FILENAME} !-f

@@ -77,4 +77,29 @@ class Database
     {
         return self::getDb()->selectCollection('plan_requests');
     }
+
+    public static function passkeys(): Collection
+    {
+        return self::getDb()->selectCollection('passkeys');
+    }
+
+    public static function oauthClients(): Collection
+    {
+        return self::getDb()->selectCollection('oauth_clients');
+    }
+
+    public static function oauthCodes(): Collection
+    {
+        return self::getDb()->selectCollection('oauth_codes');
+    }
+
+    public static function oauthTokens(): Collection
+    {
+        return self::getDb()->selectCollection('oauth_tokens');
+    }
+
+    public static function oauthConsents(): Collection
+    {
+        return self::getDb()->selectCollection('oauth_consents');
+    }
 }

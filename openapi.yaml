@@ -942,6 +942,163 @@ paths:
         '200':
           description: Security demographics & attack origin analytics
 
+  /.well-known/openid-configuration:
+    get:
+      tags: [OAuth / SSO]
+      summary: OpenID Connect Discovery metadata
+      responses:
+        '200':
+          description: OIDC Provider configuration JSON
+
+  /.well-known/jwks.json:
+    get:
+      tags: [OAuth / SSO]
+      summary: Public RS256 JSON Web Key Set (JWKS) for verifying OIDC ID tokens & OAuth access tokens
+      responses:
+        '200':
+          description: JWKS document
+
+  /oauth/authorize:
+    get:
+      tags: [OAuth / SSO]
+      summary: Hosted OAuth 2.0 / OIDC SSO Login (Password or Passkey) & Consent page
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: redirect_uri
+          in: query
+          required: true
+          schema: { type: string, format: uri }
+        - name: response_type
+          in: query
+          required: true
+          schema: { type: string, enum: [code] }
+        - name: scope
+          in: query
+          schema: { type: string, default: "openid profile email" }
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: code_challenge
+          in: query
+          schema: { type: string }
+        - name: code_challenge_method
+          in: query
+          schema: { type: string, enum: [S256] }
+      responses:
+        '200':
+          description: Hosted SSO HTML UI
+
+  /oauth/token:
+    post:
+      tags: [OAuth / SSO]
+      summary: Exchange authorization code, refresh token, or client credentials for RS256 access_token & id_token
+      responses:
+        '200':
+          description: OAuth 2.0 token response
+
+  /oauth/userinfo:
+    get:
+      tags: [OAuth / SSO]
+      summary: Fetch OIDC user claims using Bearer OAuth access_token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Scope-filtered OIDC UserInfo claims
+
+  /oauth/revoke:
+    post:
+      tags: [OAuth / SSO]
+      summary: Revoke an OAuth refresh token or access token (RFC 7009)
+      responses:
+        '200':
+          description: Revoked
+
+  /oauth/introspect:
+    post:
+      tags: [OAuth / SSO]
+      summary: Introspect token status (RFC 7662, confidential clients)
+      responses:
+        '200':
+          description: Token introspection result
+
+  /oauth/clients:
+    get:
+      tags: [OAuth / SSO]
+      summary: List developer OAuth 2.0 / OIDC applications and SSO endpoints
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of OAuth apps
+    post:
+      tags: [OAuth / SSO]
+      summary: Register a new OAuth 2.0 / OIDC application (Confidential or Public PKCE)
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Created (client_secret shown once)
+
+  /oauth/consents:
+    get:
+      tags: [OAuth / SSO]
+      summary: List connected SSO applications authorized by the current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Connected apps list
+
+  /auth/passkeys:
+    get:
+      tags: [Passkeys]
+      summary: List Passkeys (WebAuthn / FIDO2) registered on the current user account
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Passkeys list
+
+  /auth/passkeys/register/options:
+    post:
+      tags: [Passkeys]
+      summary: Generate WebAuthn registration challenge & PublicKeyCredentialCreationOptions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Registration options
+
+  /auth/passkeys/register/verify:
+    post:
+      tags: [Passkeys]
+      summary: Verify WebAuthn attestation and save Passkey
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Passkey saved
+
+  /auth/passkeys/login/options:
+    post:
+      tags: [Passkeys]
+      summary: Generate WebAuthn authentication challenge for passwordless Passkey login
+      responses:
+        '200':
+          description: Assertion options
+
+  /auth/passkeys/login/verify:
+    post:
+      tags: [Passkeys]
+      summary: Verify WebAuthn assertion signature and issue JWT
+      responses:
+        '200':
+          description: Authenticated JWT response
+
   /admin/security/ban:
     post:
       tags: [Admin]

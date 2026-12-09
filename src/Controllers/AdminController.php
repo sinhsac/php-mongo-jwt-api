@@ -179,6 +179,11 @@ class AdminController
         Database::documents()->deleteMany(['user_id' => $id]);
         Database::webhooks()->deleteMany(['user_id' => $id]);
         Database::webhookDeliveries()->deleteMany(['user_id' => $id]);
+        Database::passkeys()->deleteMany(['user_id' => $id]);
+        Database::oauthClients()->deleteMany(['user_id' => $id]);
+        Database::oauthCodes()->deleteMany(['user_id' => $id]);
+        Database::oauthTokens()->deleteMany(['user_id' => $id]);
+        Database::oauthConsents()->deleteMany(['user_id' => $id]);
         self::invalidateUserStatusCache($id);
         QuotaService::invalidateResourceCounts($id);
         TokenRevocation::invalidateUserTokens($id, time() + 86400);

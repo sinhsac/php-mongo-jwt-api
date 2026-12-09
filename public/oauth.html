@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="vi" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Đăng nhập SSO — Dynamic API Platform</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+              400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+              800: '#3730a3', 900: '#312e81'
+            }
+          }
+        }
+      }
+    };
+    if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+  <style>[x-cloak]{display:none!important;}</style>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="min-h-full bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex items-center justify-center p-4 antialiased" x-data="ssoApp()" x-init="init()" x-cloak>
+
+  <div class="w-full max-w-md space-y-4">
+    <!-- Brand Top Bar -->
+    <div class="flex items-center justify-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md shadow-brand-600/30">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      </div>
+      <div>
+        <p class="font-bold text-slate-900 dark:text-white leading-tight">Dynamic API SSO</p>
+        <p class="text-[11px] text-slate-500">OAuth 2.0 &amp; OpenID Connect</p>
+      </div>
+    </div>
+
+    <!-- Main Card -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl shadow-slate-900/5 p-6 sm:p-7 space-y-5">
+
+      <!-- Loading State -->
+      <div x-show="state === 'loading' || state === 'redirecting'" class="py-10 text-center space-y-3">
+        <div class="w-9 h-9 mx-auto rounded-full border-2 border-brand-600 border-t-transparent animate-spin"></div>
+        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200" x-text="state === 'redirecting' ? ('Đang chuyển hướng về ' + (ctx?.client?.name || 'ứng dụng') + '...') : 'Đang kiểm tra yêu cầu đăng nhập SSO...'"></p>
+      </div>
+
+      <!-- Error State (Invalid OAuth Params) -->
+      <div x-show="state === 'error'" class="space-y-4 text-center py-4">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base text-slate-900 dark:text-white">Yêu cầu OAuth không hợp lệ</h1>
+          <p class="text-xs text-rose-600 dark:text-rose-400 mt-1.5" x-text="fatalError"></p>
+        </div>
+        <a :href="base + '/dashboard/'" class="inline-flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-4 py-2 text-xs font-semibold">Quay lại Dashboard</a>
+      </div>
+
+      <!-- App Header (Shared by Login & Consent) -->
+      <template x-if="ctx && (state === 'login' || state === 'consent')">
+        <div class="space-y-5">
+          <div class="flex items-center gap-3.5 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-600 to-sky-500 text-white font-extrabold text-lg flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+              <img x-show="ctx.client.logo_url" :src="ctx.client.logo_url" :alt="ctx.client.name" class="w-full h-full object-cover" />
+              <span x-show="!ctx.client.logo_url" x-text="(ctx.client.name || 'A').slice(0,2).toUpperCase()"></span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h1 class="font-bold text-base text-slate-900 dark:text-white truncate" x-text="ctx.client.name"></h1>
+                <span x-show="ctx.client.trusted" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">Verified SSO</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate" x-text="ctx.client.description || ('Chuyển hướng về ' + ctx.redirect_host)"></p>
+            </div>
+          </div>
+
+          <!-- ==================== VIEW 1: LOGIN (PASSWORD OR PASSKEY) ==================== -->
+          <div x-show="state === 'login'" class="space-y-4">
+            <p class="text-xs text-slate-500 dark:text-slate-400">Đăng nhập tài khoản để tiếp tục sang <strong class="text-slate-700 dark:text-slate-200" x-text="ctx.client.name"></strong>.</p>
+
+            <!-- 1-Tap Passkey Login -->
+            <button x-show="supportsPasskey" type="button" @click="loginWithPasskey()" :disabled="busy"
+              class="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-brand-500/40 bg-brand-50/70 dark:bg-brand-950/40 hover:bg-brand-100/80 dark:hover:bg-brand-950/70 text-brand-700 dark:text-brand-300 font-bold py-2.5 px-4 text-sm transition disabled:opacity-60">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></svg>
+              <span x-text="busy ? 'Đang xác thực...' : 'Đăng nhập bằng Passkey (Face ID / Vân tay)'"></span>
+            </button>
+
+            <div x-show="supportsPasskey" class="relative flex items-center py-0.5">
+              <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+              <span class="px-3 text-[11px] text-slate-400">hoặc mật khẩu</span>
+              <div class="flex-grow border-t border-slate-200 dark:border-slate-800"></div>
+            </div>
+
+            <form @submit.prevent="loginWithPassword()" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tên đăng nhập</label>
+                <input x-model="username" type="text" required autocomplete="username webauthn"
+                  class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  placeholder="vd: nguyenvana" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mật khẩu</label>
+                <input x-model="password" type="password" required autocomplete="current-password"
+                  class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  placeholder="••••••••" />
+              </div>
+              <p x-show="actionError" class="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-medium" x-text="actionError"></p>
+              <div class="flex gap-2 pt-1">
+                <button type="button" @click="deny()" :disabled="busy"
+                  class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">Hủy</button>
+                <button type="submit" :disabled="busy"
+                  class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 text-sm shadow-sm transition disabled:opacity-60">
+                  <span x-text="busy ? 'Đang đăng nhập...' : 'Đăng nhập & Tiếp tục'"></span>
+                </button>
+              </div>
+            </form>
+
+            <p class="text-center text-xs text-slate-400">
+              Chưa có tài khoản?
+              <a :href="base + '/dashboard/'" target="_blank" class="text-brand-600 dark:text-brand-400 font-semibold hover:underline">Đăng ký miễn phí</a>
+            </p>
+          </div>
+
+          <!-- ==================== VIEW 2: CONSENT SCREEN ==================== -->
+          <div x-show="state === 'consent'" class="space-y-4">
+            <!-- Signed-in user pill -->
+            <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-brand-600 text-white font-bold text-xs flex items-center justify-center uppercase shrink-0"
+                     x-text="(ctx.user?.username || 'U').slice(0,2)"></div>
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900 dark:text-white truncate" x-text="ctx.user?.username"></p>
+                  <p class="text-[11px] text-slate-500 truncate" x-text="ctx.user?.email || ('Gói ' + (ctx.user?.plan || 'free'))"></p>
+                </div>
+              </div>
+              <button type="button" @click="switchAccount()" class="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline shrink-0">Đổi tài khoản</button>
+            </div>
+
+            <!-- Requested Scopes -->
+            <div class="space-y-2">
+              <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <strong x-text="ctx.client.name"></strong> yêu cầu các quyền sau:
+              </p>
+              <div class="space-y-2">
+                <template x-for="sc in ctx.scopes" :key="sc.id">
+                  <div class="flex items-start gap-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 p-3">
+                    <svg class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        <span x-text="sc.label_vi"></span>
+                        <code class="ml-1 text-[10px] font-mono text-slate-400" x-text="sc.id"></code>
+                      </p>
+                      <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5" x-text="sc.desc_vi"></p>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <p x-show="actionError" class="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 font-medium" x-text="actionError"></p>
+
+            <div class="flex gap-2 pt-1">
+              <button type="button" @click="deny()" :disabled="busy"
+                class="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Từ chối</button>
+              <button type="button" @click="approve()" :disabled="busy"
+                class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 text-white py-2.5 text-sm font-semibold shadow-sm transition disabled:opacity-60">
+                <span x-text="busy ? 'Đang cấp quyền...' : 'Cho phép & Tiếp tục'"></span>
+              </button>
+            </div>
+
+            <p class="text-[11px] text-center text-slate-400">
+              Sau khi đồng ý, bạn sẽ được chuyển về <code class="font-mono text-slate-500 dark:text-slate-300" x-text="ctx.redirect_host"></code>. Bạn có thể thu hồi quyền bất cứ lúc nào trong Hồ sơ.
+            </p>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <p class="text-center text-[11px] text-slate-400">Được bảo vệ bởi Dynamic API Identity Provider (RS256 + PKCE S256 + Passkey FIDO2)</p>
+  </div>
+
+  <script>
+    function b64urlToBytes(b64url) {
+      const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+      const b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+      const raw = atob(b64);
+      const out = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+      return out;
+    }
+
+    function bytesToB64url(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    function ssoApp() {
+      const idx = location.pathname.indexOf('/oauth/authorize');
+      const base = idx > 0 ? location.pathname.slice(0, idx) : '';
+
+      return {
+        base,
+        state: 'loading', // loading | error | login | consent | redirecting
+        fatalError: '',
+        actionError: '',
+        busy: false,
+        ctx: null,
+        token: localStorage.getItem('api_token') || '',
+        username: '',
+        password: '',
+        supportsPasskey: typeof window.PublicKeyCredential !== 'undefined',
+        params: {},
+
+        async init() {
+          const sp = new URLSearchParams(location.search);
+          this.params = {
+            client_id: sp.get('client_id') || '',
+            redirect_uri: sp.get('redirect_uri') || '',
+            response_type: sp.get('response_type') || 'code',
+            scope: sp.get('scope') || 'openid profile',
+            state: sp.get('state') || '',
+            code_challenge: sp.get('code_challenge') || '',
+            code_challenge_method: sp.get('code_challenge_method') || '',
+            nonce: sp.get('nonce') || '',
+            prompt: sp.get('prompt') || '',
+          };
+          await this.loadContext();
+        },
+
+        async api(path, opts = {}) {
+          const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+          if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
+          const res = await fetch(this.base + path, { ...opts, headers });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || data.error_description || ('HTTP ' + res.status));
+          return data;
+        },
+
+        async loadContext() {
+          this.state = 'loading';
+          this.actionError = '';
+          try {
+            const qs = new URLSearchParams(this.params).toString();
+            const ctx = await this.api('/oauth/authorize/context?' + qs);
+            this.ctx = ctx;
+            if (ctx.authenticated) {
+              if (ctx.auto_approve) {
+                await this.approve();
+              } else {
+                this.state = 'consent';
+              }
+            } else {
+              this.state = 'login';
+            }
+          } catch (e) {
+            this.fatalError = e.message;
+            this.state = 'error';
+          }
+        },
+
+        async loginWithPassword() {
+          this.busy = true;
+          this.actionError = '';
+          try {
+            const res = await this.api('/login', {
+              method: 'POST',
+              body: JSON.stringify({ username: this.username.trim(), password: this.password }),
+            });
+            this.token = res.token;
+            localStorage.setItem('api_token', res.token);
+            this.password = '';
+            await this.loadContext();
+          } catch (e) {
+            this.actionError = e.message;
+          } finally {
+            this.busy = false;
+          }
+        },
+
+        async loginWithPasskey() {
+          if (!this.supportsPasskey) return;
+          this.busy = true;
+          this.actionError = '';
+          try {
+            const opts = await this.api('/auth/passkeys/login/options', {
+              method: 'POST',
+              body: JSON.stringify({ username: this.username.trim() }),
+            });
+            const pk = opts.publicKey;
+            const credential = await navigator.credentials.get({
+              publicKey: {
+                challenge: b64urlToBytes(pk.challenge),
+                rpId: pk.rpId,
+                timeout: pk.timeout || 60000,
+                userVerification: pk.userVerification || 'preferred',
+                allowCredentials: (pk.allowCredentials || []).map((c) => ({
+                  type: 'public-key',
+                  id: b64urlToBytes(c.id),
+                  transports: c.transports,
+                })),
+              },
+            });
+            if (!credential) throw new Error('Đã hủy xác thực Passkey.');
+
+            const res = await this.api('/auth/passkeys/login/verify', {
+              method: 'POST',
+              body: JSON.stringify({
+                challenge_id: opts.challenge_id,
+                id: credential.id,
+                rawId: bytesToB64url(credential.rawId),
+                response: {
+                  clientDataJSON: bytesToB64url(credential.response.clientDataJSON),
+                  authenticatorData: bytesToB64url(credential.response.authenticatorData),
+                  signature: bytesToB64url(credential.response.signature),
+                },
+              }),
+            });
+            this.token = res.token;
+            localStorage.setItem('api_token', res.token);
+            await this.loadContext();
+          } catch (e) {
+            this.actionError = e.name === 'NotAllowedError'
+              ? 'Đã hủy hoặc hết thời gian xác thực Passkey.'
+              : e.message;
+          } finally {
+            this.busy = false;
+          }
+        },
+
+        switchAccount() {
+          this.token = '';
+          localStorage.removeItem('api_token');
+          this.state = 'login';
+          this.actionError = '';
+        },
+
+        async approve() {
+          this.busy = true;
+          this.actionError = '';
+          this.state = 'redirecting';
+          try {
+            const res = await this.api('/oauth/authorize/approve', {
+              method: 'POST',
+              body: JSON.stringify(this.params),
+            });
+            window.location.href = res.redirect_to;
+          } catch (e) {
+            this.actionError = e.message;
+            this.state = 'consent';
+            this.busy = false;
+          }
+        },
+
+        async deny() {
+          this.busy = true;
+          try {
+            const res = await this.api('/oauth/authorize/deny', {
+              method: 'POST',
+              body: JSON.stringify(this.params),
+            });
+            window.location.href = res.redirect_to;
+          } catch (e) {
+            this.actionError = e.message;
+            this.busy = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>
