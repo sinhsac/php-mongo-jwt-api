@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Config;
+use App\Security\SettingsStore;
 
 /**
  * Self-contained WebAuthn / FIDO2 Passkey cryptographic verification engine (PHP 8.1+ + OpenSSL).
@@ -49,7 +50,66 @@ class WebAuthnService
     }
 
     /**
-     * Resolve allowed WebAuthn origins (canonical origin without path).
+     * Resolve configured Android Passkey apps (from SettingsStore + optional config.inc.php).
+     *
+     * @return array<int, array{package_name: string, sha256_cert_fingerprints: string[]}>
+     */
+    public static function resolveAndroidApps(): array
+    {
+        $fromStore = SettingsStore::get('android_passkey_apps', []);
+        $fromCfg   = Config::get('android_passkey_apps', []);
+        $merged = array_merge(
+            is_array($fromCfg) ? $fromCfg : [],
+            is_array($fromStore) ? $fromStore : []
+        );
+
+        $byPkg = [];
+        foreach ($merged as $app) {
+            if (!is_array($app) || empty($app['package_name'])) {
+                continue;
+            }
+            $pkg = trim((string)$app['package_name']);
+            $fps = [];
+            foreach ((array)($app['sha256_cert_fingerprints'] ?? []) as $fp) {
+                $fp = strtoupper(trim((string)$fp));
+                if (preg_match('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/', $fp)) {
+                    $fps[] = $fp;
+                }
+            }
+            if (!empty($fps)) {
+                $existing = $byPkg[$pkg] ?? [];
+                $byPkg[$pkg] = array_values(array_unique(array_merge($existing, $fps)));
+            }
+        }
+
+        $out = [];
+        foreach ($byPkg as $pkg => $fps) {
+            $out[] = [
+                'package_name'             => $pkg,
+                'sha256_cert_fingerprints' => $fps,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Convert a SHA-256 certificate fingerprint (AA:BB:...) to Android WebAuthn origin ("android:apk-key-hash:...").
+     */
+    public static function androidOriginFromFingerprint(string $sha256ColonHex): ?string
+    {
+        $hex = preg_replace('/[^0-9a-fA-F]/', '', $sha256ColonHex) ?? '';
+        if (strlen($hex) !== 64) {
+            return null;
+        }
+        $bin = @hex2bin($hex);
+        if ($bin === false) {
+            return null;
+        }
+        return 'android:apk-key-hash:' . self::base64UrlEncode($bin);
+    }
+
+    /**
+     * Resolve allowed WebAuthn origins (canonical HTTPS/localhost web origin + configured Android APK key-hash origins).
      *
      * @return string[]
      */
@@ -65,7 +125,17 @@ class WebAuthnService
         if ($port !== null && !(($scheme === 'https' && $port === 443) || ($scheme === 'http' && $port === 80))) {
             $origin .= ':' . $port;
         }
-        return [$origin];
+
+        $origins = [$origin];
+        foreach (self::resolveAndroidApps() as $app) {
+            foreach ($app['sha256_cert_fingerprints'] as $fp) {
+                $ao = self::androidOriginFromFingerprint($fp);
+                if ($ao !== null) {
+                    $origins[] = $ao;
+                }
+            }
+        }
+        return array_values(array_unique($origins));
     }
 
     public static function rpName(): string
@@ -311,11 +381,21 @@ class WebAuthnService
 
     private static function assertOriginAllowed(string $origin): void
     {
-        $origin = rtrim(strtolower(trim($origin)), '/');
-        $allowed = array_map(static fn(string $o): string => rtrim(strtolower($o), '/'), self::resolveAllowedOrigins());
-        if (!in_array($origin, $allowed, true)) {
-            throw new \RuntimeException("WebAuthn origin '{$origin}' is not allowed.");
+        $origin = rtrim(trim($origin), '/');
+        $isAndroid = str_starts_with($origin, 'android:apk-key-hash:');
+        foreach (self::resolveAllowedOrigins() as $allowed) {
+            $allowed = rtrim(trim($allowed), '/');
+            if ($isAndroid) {
+                if (hash_equals($allowed, $origin)) {
+                    return;
+                }
+            } else {
+                if (hash_equals(strtolower($allowed), strtolower($origin))) {
+                    return;
+                }
+            }
         }
+        throw new \RuntimeException("WebAuthn origin '{$origin}' is not allowed.");
     }
 
     /**

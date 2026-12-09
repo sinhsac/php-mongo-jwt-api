@@ -50,6 +50,33 @@ class PasskeyController
     }
 
     /**
+     * GET /.well-known/assetlinks.json
+     * Serves Google Digital Asset Links so native Android Credential Manager Passkeys can verify domain ownership.
+     */
+    public static function assetLinks(): void
+    {
+        header('Access-Control-Allow-Origin: *');
+        header('Cache-Control: public, max-age=300');
+        Response::markCorsApplied();
+
+        $entries = [];
+        foreach (WebAuthnService::resolveAndroidApps() as $app) {
+            $entries[] = [
+                'relation' => [
+                    'delegate_permission/common.handle_all_urls',
+                    'delegate_permission/common.get_login_creds',
+                ],
+                'target' => [
+                    'namespace'                => 'android_app',
+                    'package_name'             => $app['package_name'],
+                    'sha256_cert_fingerprints' => $app['sha256_cert_fingerprints'],
+                ],
+            ];
+        }
+        Response::json($entries);
+    }
+
+    /**
      * GET /auth/passkeys
      */
     public static function list(array $user): void

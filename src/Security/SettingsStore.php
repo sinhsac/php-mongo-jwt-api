@@ -35,6 +35,7 @@ class SettingsStore
             'captcha_enabled'           => true,
             'auto_ban_enabled'          => true,
             'auto_ban_minutes'          => 30,
+            'android_passkey_apps'      => [], // [['package_name' => 'com.example.app', 'sha256_cert_fingerprints' => ['AA:BB:...']]]
         ];
     }
 
@@ -106,6 +107,28 @@ class SettingsStore
         }
         if (array_key_exists('auto_ban_minutes', $patch)) {
             $next['auto_ban_minutes'] = max(5, min(1440, (int)$patch['auto_ban_minutes']));
+        }
+        if (array_key_exists('android_passkey_apps', $patch) && is_array($patch['android_passkey_apps'])) {
+            $cleanApps = [];
+            foreach (array_slice($patch['android_passkey_apps'], 0, 20) as $app) {
+                if (!is_array($app)) continue;
+                $pkg = trim((string)($app['package_name'] ?? ''));
+                if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/', $pkg)) continue;
+                $fps = [];
+                foreach ((array)($app['sha256_cert_fingerprints'] ?? []) as $fp) {
+                    $fp = strtoupper(trim((string)$fp));
+                    if (preg_match('/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/', $fp)) {
+                        $fps[] = $fp;
+                    }
+                }
+                if (!empty($fps)) {
+                    $cleanApps[] = [
+                        'package_name'             => $pkg,
+                        'sha256_cert_fingerprints' => array_values(array_unique($fps)),
+                    ];
+                }
+            }
+            $next['android_passkey_apps'] = $cleanApps;
         }
 
         // Only keep known keys

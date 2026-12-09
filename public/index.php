@@ -318,12 +318,15 @@ if (($method === 'GET' || $method === 'HEAD') && preg_match('#^/f/([a-z0-9][a-z0
     Response::error('Hosted form page not found', 404);
 }
 
-// ---------- OpenID Connect Discovery & JWKS ----------
+// ---------- OpenID Connect Discovery, JWKS & Android Digital Asset Links ----------
 if ($path === '/.well-known/openid-configuration' && ($method === 'GET' || $method === 'HEAD')) {
     OAuthController::openidConfiguration();
 }
 if ($path === '/.well-known/jwks.json' && ($method === 'GET' || $method === 'HEAD')) {
     OAuthController::jwks();
+}
+if ($path === '/.well-known/assetlinks.json' && ($method === 'GET' || $method === 'HEAD')) {
+    PasskeyController::assetLinks();
 }
 
 // ---------- Hosted OAuth 2.0 / OIDC SSO Login & Consent Page (/oauth/authorize) ----------
