@@ -81,7 +81,7 @@
       document.documentElement.classList.add('dark');
     }
   </script>
-  <script src="./i18n.js?v=3.7"></script>
+  <script src="./i18n.js?v=4.0"></script>
 </head>
 <body class="overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white">
 
@@ -96,16 +96,16 @@
         </div>
         <div class="flex items-center">
           <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white whitespace-nowrap">Dynamic API</span>
-          <span class="hidden sm:inline-block ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">v3.2</span>
+          <span class="hidden sm:inline-block ml-1.5 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300">v4.0</span>
         </div>
       </a>
 
-      <nav aria-label="Điều hướng chính" class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
+      <nav aria-label="Điều hướng chính" class="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
         <a href="#features" data-i18n="nav_features" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Tính năng</a>
+        <a href="#identity" data-i18n="nav_identity" class="hover:text-brand-600 dark:hover:text-brand-400 transition">FIDO2 &amp; OIDC</a>
         <a href="#security" data-i18n="nav_security" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Khiên bảo mật</a>
         <a href="#sdk" data-i18n="nav_sdk" class="hover:text-brand-600 dark:hover:text-brand-400 transition">SDK</a>
         <a href="#pricing" data-i18n="nav_pricing" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Bảng giá</a>
-        <a href="#faq" data-i18n="nav_faq" class="hover:text-brand-600 dark:hover:text-brand-400 transition">FAQ</a>
         <a href="./docs" class="hover:text-brand-600 dark:hover:text-brand-400 transition inline-flex items-center gap-1">
           <span data-i18n="api_docs">Tài liệu API</span>
           <svg class="w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
@@ -152,15 +152,15 @@
         <div class="lg:col-span-6 min-w-0 space-y-5 sm:space-y-6">
           <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl sm:rounded-full text-[11px] sm:text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-slate-700 dark:text-slate-200 max-w-full">
             <span class="inline-flex w-2 h-2 rounded-full bg-brand-600 shrink-0"></span>
-            <span class="leading-snug" data-i18n="hero_badge">Anti-DDoS Pre-DB • Anti-Spam CAPTCHA + PoW • SaaS Ready</span>
+            <span class="leading-snug" data-i18n="hero_badge">FIDO2 Passkeys &amp; OAuth/OIDC SSO • Pre-DB Anti-DDoS • Docker Ready</span>
           </div>
 
           <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.2] sm:leading-[1.12] break-words">
-            <span data-i18n="hero_h1_pre">Nền tảng </span><span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-indigo-500 to-sky-500" data-i18n="hero_h1_highlight">Dynamic API</span><span data-i18n="hero_h1_post"> &amp; Thu thập dữ liệu chuẩn doanh nghiệp</span>
+            <span data-i18n="hero_h1_pre">Nền tảng </span><span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-600 via-indigo-500 to-sky-500" data-i18n="hero_h1_highlight">Dynamic API &amp; Identity</span><span data-i18n="hero_h1_post"> chuẩn doanh nghiệp</span>
           </h1>
 
           <p class="text-sm sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl" data-i18n="hero_desc">
-            Khởi tạo REST API động tức thì trên MongoDB, tích hợp Public Analytics, Headless CMS, Hosted Form, cảnh báo Telegram và lớp khiên chống DDoS &amp; spam đăng ký đa tầng.
+            Khởi tạo REST API động trên MongoDB, xác thực không mật khẩu với FIDO2 Passkeys, cấp phát OAuth 2.0/OIDC SSO, ký duyệt giao dịch CIBA, cảnh báo 7 kênh Webhook và khiên Anti-DDoS kèm GeoIP Demographics.
           </p>
 
           <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-1">
@@ -178,15 +178,15 @@
           <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-5 border-t border-slate-200/80 dark:border-slate-800/80 max-w-lg">
             <div>
               <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_1_val">&lt;1ms</p>
-              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_1_lbl">Chặn DDoS tại biên</p>
+              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_1_lbl">Chặn DDoS + GeoIP</p>
             </div>
             <div>
-              <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_2_val">5 lớp</p>
-              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_2_lbl">Chống Spam Register</p>
+              <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_2_val">FIDO2 + OIDC</p>
+              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_2_lbl">Passkeys &amp; SSO IdP</p>
             </div>
             <div>
-              <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_3_val">SHA-256</p>
-              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_3_lbl">Mã hóa Key &amp; PoW</p>
+              <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white" data-i18n="trust_3_val">7 Kênh</p>
+              <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400" data-i18n="trust_3_lbl">Webhook &amp; Templates</p>
             </div>
           </div>
         </div>
@@ -201,10 +201,11 @@
                   <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
                 </div>
-                <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 text-[11px] sm:text-xs">
+                <div class="flex flex-wrap items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 text-[11px] sm:text-xs">
                   <button data-tab="beacon" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium bg-brand-600 text-white transition whitespace-nowrap">JS Beacon</button>
-                  <button data-tab="pixel" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white transition whitespace-nowrap">Pixel 1x1</button>
+                  <button data-tab="fido2" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white transition whitespace-nowrap">FIDO2 / OIDC</button>
                   <button data-tab="crud" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white transition whitespace-nowrap">REST CRUD</button>
+                  <button data-tab="pixel" class="code-tab px-2 sm:px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-white transition whitespace-nowrap">Pixel 1x1</button>
                 </div>
               </div>
               <button id="copy-code" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-white px-2.5 py-1 rounded-lg hover:bg-slate-800 transition shrink-0">
@@ -226,13 +227,13 @@
     </div>
   </section>
 
-  <!-- ==================== FEATURES BENTO GRID ==================== -->
+  <!-- ==================== FEATURES BENTO GRID (9 CAPABILITIES) ==================== -->
   <section id="features" class="py-20 bg-white dark:bg-slate-900/50 border-y border-slate-200/80 dark:border-slate-800/80">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="max-w-2xl">
         <p class="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400" data-i18n="feat_eyebrow">Tính năng cốt lõi</p>
-        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="feat_title">Mọi thứ bạn cần để vận hành API an toàn &amp; linh hoạt</h2>
-        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="feat_sub">Thiết kế tối ưu cho tốc độ phát triển nhanh nhưng không đánh đổi độ an toàn ở môi trường production.</p>
+        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="feat_title">Mọi thứ bạn cần để vận hành API, Định danh &amp; Bảo mật</h2>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="feat_sub">Từ Dynamic CRUD, Headless CMS, Passkeys/OIDC SSO đến duyệt giao dịch FIDO2 và Anti-DDoS đa tầng — sẵn sàng dùng Cloud miễn phí hoặc tự triển khai Docker.</p>
       </div>
 
       <div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -252,36 +253,97 @@
           <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f2_desc">Nhúng sendBeacon, Batch Ingest 50 sự kiện/lần, Pixel 1x1 hoặc đọc dữ liệu công khai (scope read) có ẩn trường nhạy cảm và Domain Whitelist.</p>
         </div>
 
-        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition">
-          <div class="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-cyan-300 dark:hover:border-cyan-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-cyan-100 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></svg>
           </div>
-          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f3_title">Khiên Chống DDoS Pre-DB</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f3_desc">Sliding-Window Rate Limiter cục bộ chặn flood dưới 1ms trước khi chạm MongoDB, kèm tự động Ban IP và chế độ khẩn cấp Under Attack Mode.</p>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f3_title">WebAuthn / FIDO2 Passkeys &amp; Android App Links</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f3_desc">Đăng nhập không mật khẩu bằng Face ID, Touch ID, Windows Hello, YubiKey và Android Passkeys qua /.well-known/assetlinks.json &amp; apk-key-hash.</p>
         </div>
 
-        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 transition">
-          <div class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
           </div>
-          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f4_title">Chống Spam Register 5 Tầng &amp; Invite-Only</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f4_desc">Kết hợp SVG CAPTCHA 1 lần, SHA-256 Proof-of-Work, Honeypot, chặn 80+ email rác và chế độ đăng ký theo Mã mời (Invite Code).</p>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f4_title">OAuth 2.0 &amp; OpenID Connect (OIDC) SSO IdP</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f4_desc">Identity Provider chuẩn RFC với /.well-known/openid-configuration, RS256 JWKS, PKCE S256, Refresh Token Rotation, màn hình Consent và quản lý OAuth Apps.</p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f5_title">Duyệt giao dịch FIDO2 &amp; Decoupled Confirmation</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f5_desc">Step-Up Signing (/approvals/execute) gắn chữ ký sinh trắc với SHA-256 payload_hash và CIBA Out-of-Band (/confirmations) kèm callback PATCH tự động.</p>
         </div>
 
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-violet-300 dark:hover:border-violet-700 transition">
           <div class="w-11 h-11 rounded-xl bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-4">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
           </div>
-          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f5_title">Hosted Forms &amp; Cảnh báo Telegram / Webhook</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f5_desc">Tự sinh trang Form công khai (/f/{slug}) có chống spam từ Schema và bắn thông báo tức thì qua Telegram Bot hoặc HTTP Webhook ký HMAC-SHA256.</p>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f6_title">Hosted Forms &amp; 7 Kênh Webhook / Custom Template</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f6_desc">Tự sinh Form chống spam (/f/{slug}) và gửi cảnh báo tức thì qua Telegram, Slack, Discord, MS Teams, Lark, Google Chat hoặc HTTP với Header &amp; Template tuỳ biến.</p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f7_title">Khiên Anti-DDoS Pre-DB &amp; GeoIP Demographics</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f7_desc">Sliding-Window Rate Limiter cục bộ dưới 1ms, Auto-Ban IP, Under Attack Mode và phân tích địa lý IP (Quốc gia, ASN/ISP, vector tấn công) thời gian thực.</p>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 transition">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f8_title">Chống Spam 5 Tầng (GD PNG CAPTCHA) &amp; Invite-Only</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f8_desc">Kết hợp ảnh CAPTCHA GD uốn sóng ràng buộc mục đích, SHA-256 Proof-of-Work, Honeypot, chặn 80+ email rác và đăng ký bằng Mã mời gửi qua SMTP/DKIM.</p>
         </div>
 
         <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700 transition">
           <div class="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-4">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
           </div>
-          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f6_title">Multi-Project Workspace &amp; SaaS Quotas</h3>
-          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f6_desc">Tách biệt API Keys, Schemas, Webhooks theo từng Project, giám sát Live Event Monitor thời gian thực và phân gói Free / Pro / Business linh hoạt.</p>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-white" data-i18n="f9_title">Multi-Project, SaaS Quotas &amp; Docker Multi-Arch</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="f9_desc">Cô lập dữ liệu theo Project, theo dõi Live Event Monitor, đổi/hủy gói linh hoạt và tự triển khai 1 lệnh với Docker Compose + GHCR (amd64/arm64).</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== IDENTITY, FIDO2 & OIDC SPOTLIGHT ==================== -->
+  <section id="identity" class="py-20 bg-gradient-to-b from-slate-50 to-white dark:from-slate-950 dark:to-slate-900/60 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-3xl">
+        <p class="text-xs font-bold uppercase tracking-widest text-sky-600 dark:text-sky-400" data-i18n="id_eyebrow">Định danh &amp; Ký số thế hệ mới</p>
+        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="id_title">Tích hợp sẵn Passkeys, OAuth 2.0 / OIDC SSO &amp; FIDO2 Transaction Signing</h2>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="id_sub">Biến nền tảng thành Identity Provider và trung tâm xác nhận giao dịch sinh trắc học cho Web &amp; Mobile (Android/iOS) mà không cần xây thêm dịch vụ rời.</p>
+      </div>
+
+      <div class="mt-10 grid md:grid-cols-3 gap-6">
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <span class="inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300" data-i18n="id_c1_tag">WEBAUTHN / FIDO2</span>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="id_c1_title">Passkeys đa thiết bị &amp; Android Asset Links</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="id_c1_desc">Hỗ trợ đăng ký &amp; đăng nhập không mật khẩu với xác thực UV, chống nhân bản signCount và xác minh trực tiếp nguồn Android apk-key-hash qua /.well-known/assetlinks.json.</p>
+          <a href="./.well-known/assetlinks.json" target="_blank" rel="nofollow noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-mono font-semibold text-cyan-700 dark:text-cyan-400 hover:underline">/.well-known/assetlinks.json →</a>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <span class="inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300" data-i18n="id_c2_tag">OAUTH 2.0 &amp; OIDC</span>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="id_c2_title">SSO Identity Provider chuẩn RS256 JWKS</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="id_c2_desc">Hỗ trợ Authorization Code + PKCE S256, Client Credentials, Refresh Token Rotation phát hiện tái sử dụng, /oauth/userinfo, Revoke (RFC 7009) &amp; Introspect (RFC 7662).</p>
+          <div class="flex flex-wrap gap-3 text-xs font-mono font-semibold text-indigo-700 dark:text-indigo-400">
+            <a href="./.well-known/openid-configuration" target="_blank" rel="nofollow noopener noreferrer" class="hover:underline">OIDC Discovery →</a>
+            <a href="./.well-known/jwks.json" target="_blank" rel="nofollow noopener noreferrer" class="hover:underline">JWKS →</a>
+          </div>
+        </div>
+
+        <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+          <span class="inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300" data-i18n="id_c3_tag">STEP-UP &amp; CIBA</span>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white" data-i18n="id_c3_title">Duyệt giao dịch 401→Sign→200 &amp; Callback PATCH</h3>
+          <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed" data-i18n="id_c3_desc">Ràng buộc mật mã challenge vào payload_hash (Dynamic Linking) cho /approvals/execute và luồng xác nhận ngoài băng /confirmations kèm acr_values &amp; callback có xác thực.</p>
+          <a href="./docs" class="inline-flex items-center gap-1 text-xs font-mono font-semibold text-teal-700 dark:text-teal-400 hover:underline">/approvals/execute &amp; /confirmations →</a>
         </div>
       </div>
     </div>
@@ -292,35 +354,35 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center max-w-2xl mx-auto">
         <p class="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400" data-i18n="sec_eyebrow">Kiến trúc phòng thủ chuyên sâu</p>
-        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="sec_title">Luồng lọc tấn công trước khi chạm cơ sở dữ liệu</h2>
-        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="sec_sub">Mọi request đều đi qua 5 trạm kiểm soát tốc độ cao để loại bỏ bot spam và lưu lượng DDoS ngay từ biên ứng dụng.</p>
+        <h2 class="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white" data-i18n="sec_title">Luồng lọc tấn công &amp; phân tích GeoIP trước khi chạm cơ sở dữ liệu</h2>
+        <p class="mt-3 text-slate-600 dark:text-slate-300" data-i18n="sec_sub">Mọi request đều đi qua 5 trạm kiểm soát tốc độ cao để loại bỏ bot spam, DDoS và ghi nhận thống kê địa lý tấn công ngay từ biên ứng dụng.</p>
       </div>
 
       <div class="mt-12 grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-brand-600 dark:text-brand-400">01 / EDGE</span>
           <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s1_title">Apache &amp; Header Guard</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s1_desc">Giới hạn kích thước body, chặn method lạ, áp dụng CSP, HSTS &amp; X-Frame-Options.</p>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s1_desc">Giới hạn body 512KB, chặn method lạ, áp dụng CSP nghiêm ngặt, HSTS &amp; X-Frame-Options cho cả API và Dashboard.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">02 / SHIELD</span>
-          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s2_title">Rate Limit &amp; Auto-Ban</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s2_desc">Kiểm tra IP Banlist và Sliding Window cục bộ dưới 1ms. Tự động khóa IP tấn công.</p>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s2_title">Rate Limit, GeoIP &amp; Auto-Ban</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s2_desc">Kiểm tra IP Banlist &amp; Sliding Window cục bộ &lt;1ms, chống giả mạo XFF, tự động khóa IP và thống kê GeoIP/ASN.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">03 / ANTI-BOT</span>
-          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s3_title">CAPTCHA + PoW</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s3_desc">SVG CAPTCHA dùng 1 lần, SHA-256 Proof-of-Work, Honeypot và lọc email tạm.</p>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s3_title">GD CAPTCHA + PoW</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s3_desc">Ảnh GD PNG CAPTCHA uốn sóng dùng 1 lần gắn theo endpoint, SHA-256 Proof-of-Work, Honeypot &amp; lọc email tạm.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-sky-600 dark:text-sky-400">04 / AUTH</span>
-          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s4_title">JWT, Scopes &amp; Quotas</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s4_desc">Xác thực JWT có thu hồi tức thì, API Key băm SHA-256 và kiểm soát hạn mức gói.</p>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s4_title">FIDO2, OIDC &amp; Quotas</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s4_desc">Passkeys, RS256 OIDC, thu hồi JWT tức thì, API Key SHA-256, kiểm tra chủ sở hữu &amp; hạn mức gói.</p>
         </div>
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <span class="text-xs font-mono font-bold text-violet-600 dark:text-violet-400">05 / DATA</span>
-          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s5_title">Sanitized MongoDB</h3>
-          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s5_desc">Lọc NoSQL Injection, giới hạn độ sâu JSON, chống ReDoS và cô lập theo Workspace.</p>
+          <h3 class="mt-2 font-semibold text-sm text-slate-900 dark:text-white" data-i18n="s5_title">Sanitized MongoDB &amp; SSRF Guard</h3>
+          <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed" data-i18n="s5_desc">Lọc NoSQL $, giới hạn độ sâu JSON, chống SSRF DNS-pinning cho Webhook/SMTP và cô lập theo Project.</p>
         </div>
       </div>
     </div>
@@ -435,21 +497,28 @@
             <span data-i18n="faq_q1">Dynamic API Platform dùng để làm gì?</span>
             <span class="text-brand-600 dark:text-brand-400 transition group-open:rotate-45 text-xl leading-none">+</span>
           </summary>
-          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a1">Dynamic API Platform giúp khởi tạo REST API động trên MongoDB tức thì, thu thập dữ liệu website (Analytics / Lead), làm Headless CMS, tạo biểu mẫu công khai Hosted Form chống spam và nhận thông báo Telegram / Webhook mà không cần tự viết backend.</p>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a1">Dynamic API Platform giúp khởi tạo REST API động trên MongoDB tức thì, cung cấp định danh FIDO2 Passkeys &amp; OAuth 2.0/OIDC SSO, ký duyệt giao dịch sinh trắc học, thu thập Analytics, làm Headless CMS, tạo Hosted Form chống spam và gửi cảnh báo qua 7 kênh Webhook.</p>
         </details>
         <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
           <summary class="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold text-sm sm:text-base text-slate-900 dark:text-white">
-            <span data-i18n="faq_q2">Cơ chế chống DDoS và chống Spam hoạt động như thế nào?</span>
+            <span data-i18n="faq_q2">Nền tảng hỗ trợ Passkeys, OAuth 2.0/OIDC và ký duyệt giao dịch FIDO2 như thế nào?</span>
             <span class="text-brand-600 dark:text-brand-400 transition group-open:rotate-45 text-xl leading-none">+</span>
           </summary>
-          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a2">Mọi request đi qua bộ lọc Sliding-Window Rate Limiter cục bộ trước khi chạm MongoDB (&lt;1ms), tự động khóa IP tấn công, kết hợp 5 lớp chống spam đăng ký gồm SVG CAPTCHA, SHA-256 Proof-of-Work, Honeypot và chặn email tạm.</p>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a2">Hệ thống tích hợp sẵn WebAuthn/FIDO2 Passkeys (Web &amp; Android qua /.well-known/assetlinks.json), OAuth 2.0/OIDC Identity Provider (RS256 JWKS, PKCE S256, Refresh Token Rotation) cùng API duyệt giao dịch Step-Up (/approvals/execute) và xác nhận ngoài băng CIBA (/confirmations) có callback PATCH tự động.</p>
         </details>
         <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
           <summary class="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold text-sm sm:text-base text-slate-900 dark:text-white">
-            <span data-i18n="faq_q3">Tôi có thể dùng miễn phí trước rồi nâng cấp gói sau không?</span>
+            <span data-i18n="faq_q3">Cơ chế chống DDoS, GeoIP và chống Spam hoạt động ra sao?</span>
             <span class="text-brand-600 dark:text-brand-400 transition group-open:rotate-45 text-xl leading-none">+</span>
           </summary>
-          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a3">Có. Gói Free hỗ trợ đầy đủ Dynamic CRUD, Public API Key, Hosted Forms và Webhooks. Khi nhu cầu tăng lên, bạn có thể gửi yêu cầu nâng cấp lên gói Pro hoặc Business ngay trong Dashboard.</p>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a3">Mọi request đi qua Sliding-Window Rate Limiter cục bộ dưới 1ms trước khi chạm MongoDB, tự động khóa IP tấn công kèm thống kê địa lý GeoIP/ASN, kết hợp ảnh GD PNG CAPTCHA uốn sóng, SHA-256 Proof-of-Work, Honeypot và chặn email tạm.</p>
+        </details>
+        <details class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
+          <summary class="flex items-center justify-between gap-4 cursor-pointer list-none font-semibold text-sm sm:text-base text-slate-900 dark:text-white">
+            <span data-i18n="faq_q4">Tôi có thể dùng Cloud miễn phí hoặc tự triển khai bằng Docker không?</span>
+            <span class="text-brand-600 dark:text-brand-400 transition group-open:rotate-45 text-xl leading-none">+</span>
+          </summary>
+          <p class="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed" data-i18n="faq_a4">Cả hai! Gói Free trên Cloud cung cấp đầy đủ Dynamic CRUD, Passkeys, OIDC Apps, Public API Keys, Hosted Forms và 7 kênh Webhooks. Ngoài ra bạn có thể tự host trọn gói bằng đúng 1 lệnh Docker Compose từ image đa kiến trúc GHCR (amd64/arm64).</p>
         </details>
       </div>
     </div>
@@ -488,6 +557,9 @@
             <a href="./dashboard/" data-i18n="qs_btn_login" class="w-full sm:w-auto lg:w-64 text-center px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-sm transition">
               Đăng nhập Dashboard
             </a>
+            <a href="https://github.com/sinhsac/php-mongo-jwt-api#self-hosting-guide" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto lg:w-64 text-center px-6 py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 font-mono text-xs transition">
+              🐳 Self-Host Docker (GHCR) →
+            </a>
           </div>
         </div>
       </div>
@@ -501,15 +573,16 @@
       <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-center sm:text-left">
         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
         <span class="font-semibold text-slate-800 dark:text-slate-200">Dynamic API Platform</span>
-        <span class="text-xs sm:text-sm">&bull; PHP 8 + MongoDB + Security Shield</span>
+        <span class="text-xs sm:text-sm">&bull; PHP 8 + MongoDB + FIDO2 / OIDC + Security Shield</span>
       </div>
-      <div class="flex flex-wrap items-center justify-center gap-5">
+      <div class="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
         <a href="./dashboard/" rel="nofollow" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Dashboard</a>
         <a href="./docs" data-i18n="api_docs" class="hover:text-brand-600 dark:hover:text-brand-400 transition">API Docs</a>
-        <a href="https://github.com/sinhsac/dynamic-api-sdk" target="_blank" rel="noopener noreferrer" class="hover:text-brand-600 dark:hover:text-brand-400 transition">SDK (TS/JS)</a>
+        <a href="./.well-known/openid-configuration" rel="nofollow" target="_blank" class="hover:text-brand-600 dark:hover:text-brand-400 transition">OIDC</a>
+        <a href="https://github.com/sinhsac/php-mongo-jwt-api" target="_blank" rel="noopener noreferrer" class="hover:text-brand-600 dark:hover:text-brand-400 transition">GitHub / Docker</a>
+        <a href="https://github.com/sinhsac/dynamic-api-sdk" target="_blank" rel="noopener noreferrer" class="hover:text-brand-600 dark:hover:text-brand-400 transition">SDKs</a>
         <a href="#pricing" data-i18n="nav_pricing" class="hover:text-brand-600 dark:hover:text-brand-400 transition">Pricing</a>
-        <a href="#faq" data-i18n="nav_faq" class="hover:text-brand-600 dark:hover:text-brand-400 transition">FAQ</a>
-        <a href="./openapi.yaml" rel="nofollow" target="_blank" class="hover:text-brand-600 dark:hover:text-brand-400 transition">OpenAPI YAML</a>
+        <a href="./openapi.yaml" rel="nofollow" target="_blank" class="hover:text-brand-600 dark:hover:text-brand-400 transition">OpenAPI</a>
       </div>
     </div>
   </footer>
@@ -618,6 +691,19 @@ function track(schema, data) {
 }
 
 track('pageviews', { path: location.pathname, title: document.title });`,
+        fido2: `# 1. OpenID Connect Discovery (RS256 JWKS + PKCE S256)
+curl -s "${originBase}/.well-known/openid-configuration" | jq .issuer
+
+# 2. Push Decoupled FIDO2 Transaction Confirmation + PATCH Callback
+curl -X POST "${originBase}/confirmations" \\
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \\
+  -d '{
+    "confirmation_id": "tx_2026_001",
+    "confirmation_type": "TRANSACTION_SIGNING",
+    "acr_values": "urn:fido2:biometric",
+    "title": "Approve Transfer 2,500,000 VND",
+    "callback": { "url": "https://app.example.com/hook", "method": "PATCH" }
+  }'`,
         pixel: `<!-- Ultra-light 1x1 Tracking Pixel (zero JS required) -->
 <img
   src="${originBase}/public/pixel.gif?api_key=ak_your_api_key_here&schema=pageviews&t=Home"

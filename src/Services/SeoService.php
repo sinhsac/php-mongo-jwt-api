@@ -134,13 +134,13 @@ XML;
         $ogImage = $base . '/og-image.png';
 
         if ($lang === 'en') {
-            $title = 'Dynamic API Platform — REST API, Headless CMS, Analytics & Anti-DDoS Shield';
-            $desc  = 'Launch dynamic REST APIs on MongoDB with JWT auth, Public Analytics, Headless CMS, Hosted Forms, Telegram alerts, SMTP/DKIM email & multi-layer Anti-DDoS shield.';
+            $title = 'Dynamic API Platform — REST API, FIDO2 Passkeys, OAuth 2.0/OIDC SSO & Anti-DDoS Shield';
+            $desc  = 'Launch dynamic REST APIs on MongoDB with FIDO2 Passkeys, OAuth 2.0/OIDC SSO, CIBA transaction signing, Public Analytics, Headless CMS, 7-channel Webhooks & Pre-DB Anti-DDoS.';
             $ogLocale = 'en_US';
             $ogLocaleAlt = 'vi_VN';
         } else {
-            $title = 'Dynamic API Platform — Nền tảng REST API động, Analytics & Khiên Anti-DDoS';
-            $desc  = 'Khởi tạo REST API động tức thì trên MongoDB, tích hợp Public Analytics, Headless CMS, Hosted Form, cảnh báo Telegram, SMTP chống Spam và khiên Anti-DDoS đa tầng.';
+            $title = 'Dynamic API Platform — REST API động, FIDO2 Passkeys, OAuth/OIDC SSO & Khiên Anti-DDoS';
+            $desc  = 'Khởi tạo REST API động trên MongoDB, xác thực FIDO2 Passkeys, OAuth 2.0/OIDC SSO, ký duyệt giao dịch CIBA, Public Analytics, 7 kênh Webhook và khiên Anti-DDoS kèm GeoIP.';
             $ogLocale = 'vi_VN';
             $ogLocaleAlt = 'en_US';
         }
@@ -257,28 +257,36 @@ XML;
         $faqs = $lang === 'en' ? [
             [
                 'q' => 'What is Dynamic API Platform used for?',
-                'a' => 'Dynamic API Platform lets developers launch instant MongoDB REST APIs, collect website analytics via sendBeacon or pixel, serve Headless CMS content, publish anti-spam Hosted Forms, and receive instant Telegram or Webhook alerts without building a backend from scratch.',
+                'a' => 'Dynamic API Platform lets developers launch instant MongoDB REST APIs, add FIDO2 Passkeys & OAuth 2.0/OIDC SSO, sign transactions with biometric Dynamic Linking, collect website analytics, serve Headless CMS content, publish Hosted Forms, and dispatch alerts across 7 Webhook channels.',
             ],
             [
-                'q' => 'How does the Anti-DDoS and Anti-Spam protection work?',
-                'a' => 'Every request passes through a pre-database local sliding-window rate limiter (<1ms) with automatic IP banning, Apache request-size guards, and a 5-layer registration shield combining SVG CAPTCHA, SHA-256 Proof-of-Work, honeypot traps, and disposable email blocking.',
+                'q' => 'How do Passkeys, OAuth 2.0/OIDC SSO, and FIDO2 Transaction Confirmations work?',
+                'a' => 'The platform includes native WebAuthn/FIDO2 Passkeys (Web & Android via /.well-known/assetlinks.json), an RS256 OAuth 2.0/OIDC Identity Provider (PKCE S256, Refresh Token Rotation), inline Step-Up transaction signing (/approvals/execute), and decoupled CIBA confirmations (/confirmations) with signed PATCH callbacks.',
             ],
             [
-                'q' => 'Can I start for free and upgrade later?',
-                'a' => 'Yes. The Free plan includes full Dynamic CRUD, Public API Keys, Hosted Forms, and Webhooks. You can submit an upgrade request to Pro or Business directly from the Dashboard at any time.',
+                'q' => 'How does the Anti-DDoS, GeoIP, and Anti-Spam protection work?',
+                'a' => 'Every request passes through a sub-1ms local sliding-window rate limiter before touching MongoDB, with automatic IP banning, real-time GeoIP/ASN attack demographics, wave-warped GD PNG CAPTCHA, SHA-256 Proof-of-Work, honeypot traps, and disposable email blocking.',
+            ],
+            [
+                'q' => 'Can I use the free hosted Cloud or self-host with Docker?',
+                'a' => 'Both! The Free Cloud plan includes Dynamic CRUD, Passkeys, OIDC Apps, Public API Keys, Hosted Forms, and 7-channel Webhooks. Or self-host the complete stack in one command using our multi-arch GHCR Docker image (amd64/arm64) and standalone docker-compose.yml.',
             ],
         ] : [
             [
                 'q' => 'Dynamic API Platform dùng để làm gì?',
-                'a' => 'Dynamic API Platform giúp khởi tạo REST API động trên MongoDB tức thì, thu thập dữ liệu website (Analytics / Lead), làm Headless CMS, tạo biểu mẫu công khai Hosted Form chống spam và nhận thông báo Telegram / Webhook mà không cần tự viết backend.',
+                'a' => 'Dynamic API Platform giúp khởi tạo REST API động trên MongoDB tức thì, cung cấp định danh FIDO2 Passkeys & OAuth 2.0/OIDC SSO, ký duyệt giao dịch sinh trắc học, thu thập Analytics, làm Headless CMS, tạo Hosted Form chống spam và gửi cảnh báo qua 7 kênh Webhook.',
             ],
             [
-                'q' => 'Cơ chế chống DDoS và chống Spam hoạt động như thế nào?',
-                'a' => 'Mọi request đi qua bộ lọc Sliding-Window Rate Limiter cục bộ trước khi chạm MongoDB (<1ms), tự động khóa IP tấn công, kết hợp 5 lớp chống spam đăng ký gồm SVG CAPTCHA, SHA-256 Proof-of-Work, Honeypot và chặn email tạm.',
+                'q' => 'Nền tảng hỗ trợ Passkeys, OAuth 2.0/OIDC và ký duyệt giao dịch FIDO2 như thế nào?',
+                'a' => 'Hệ thống tích hợp sẵn WebAuthn/FIDO2 Passkeys (Web & Android qua /.well-known/assetlinks.json), OAuth 2.0/OIDC Identity Provider (RS256 JWKS, PKCE S256, Refresh Token Rotation) cùng API duyệt giao dịch Step-Up (/approvals/execute) và xác nhận ngoài băng CIBA (/confirmations) có callback PATCH tự động.',
             ],
             [
-                'q' => 'Tôi có thể dùng miễn phí trước rồi nâng cấp gói sau không?',
-                'a' => 'Có. Gói Free hỗ trợ đầy đủ Dynamic CRUD, Public API Key, Hosted Forms và Webhooks. Khi nhu cầu tăng lên, bạn có thể gửi yêu cầu nâng cấp lên gói Pro hoặc Business ngay trong Dashboard.',
+                'q' => 'Cơ chế chống DDoS, GeoIP và chống Spam hoạt động ra sao?',
+                'a' => 'Mọi request đi qua Sliding-Window Rate Limiter cục bộ dưới 1ms trước khi chạm MongoDB, tự động khóa IP tấn công kèm thống kê địa lý GeoIP/ASN, kết hợp ảnh GD PNG CAPTCHA uốn sóng, SHA-256 Proof-of-Work, Honeypot và chặn email tạm.',
+            ],
+            [
+                'q' => 'Tôi có thể dùng Cloud miễn phí hoặc tự triển khai bằng Docker không?',
+                'a' => 'Cả hai! Gói Free trên Cloud cung cấp đầy đủ Dynamic CRUD, Passkeys, OIDC Apps, Public API Keys, Hosted Forms và 7 kênh Webhooks. Ngoài ra bạn có thể tự host trọn gói bằng đúng 1 lệnh Docker Compose từ image đa kiến trúc GHCR (amd64/arm64).',
             ],
         ];
 
@@ -320,12 +328,12 @@ XML;
                     'name'                => 'Dynamic API Platform',
                     'applicationCategory' => 'DeveloperApplication',
                     'operatingSystem'     => 'Web, Linux, Cloud',
-                    'softwareVersion'     => '3.2',
+                    'softwareVersion'     => '4.0',
                     'url'                 => $canonical,
                     'image'               => $ogImage,
                     'description'         => $lang === 'en'
-                        ? 'Dynamic REST API, Public Analytics, Headless CMS, Hosted Forms & Pre-DB Anti-DDoS Platform built on PHP 8 and MongoDB.'
-                        : 'Nền tảng Dynamic REST API, Public Analytics, Headless CMS, Hosted Forms và Khiên Anti-DDoS trên PHP 8 và MongoDB.',
+                        ? 'Dynamic REST API, FIDO2 Passkeys, OAuth 2.0/OIDC SSO, Transaction Confirmations, 7-Channel Webhooks & Pre-DB Anti-DDoS Platform built on PHP 8 and MongoDB.'
+                        : 'Nền tảng Dynamic REST API, FIDO2 Passkeys, OAuth 2.0/OIDC SSO, Ký duyệt giao dịch, 7 kênh Webhook và Khiên Anti-DDoS trên PHP 8 và MongoDB.',
                     'offers'              => $offers,
                     'publisher'           => ['@id' => $base . '/#organization'],
                 ],
