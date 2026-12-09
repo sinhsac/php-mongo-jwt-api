@@ -154,26 +154,28 @@ class WebAuthnService
 
     /**
      * Issue a single-use cryptographic WebAuthn challenge stored on disk.
+     * Supports optional $extra metadata (e.g. transaction payload_hash & summary for FIDO2 Step-Up Approval).
      *
      * @return array{challenge_id: string, challenge: string, expires_in: int}
      */
-    public static function issueChallenge(string $purpose, ?string $userId = null): array
+    public static function issueChallenge(string $purpose, ?string $userId = null, array $extra = [], int $ttl = self::CHALLENGE_TTL): array
     {
         $id = bin2hex(random_bytes(16));
         $challenge = self::base64UrlEncode(random_bytes(32));
         $now = time();
+        $ttl = max(30, min(600, $ttl));
 
-        $record = [
+        $record = array_merge($extra, [
             'id'         => $id,
             'purpose'    => $purpose,
             'user_id'    => $userId,
             'challenge'  => $challenge,
             'issued_at'  => $now,
-            'expires_at' => $now + self::CHALLENGE_TTL,
-        ];
+            'expires_at' => $now + $ttl,
+        ]);
 
         $file = self::challengeDir() . '/webauthn_' . $id . '.json';
-        @file_put_contents($file, json_encode($record), LOCK_EX);
+        @file_put_contents($file, json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
 
         // Occasional GC
         if (mt_rand(1, 40) === 1) {
@@ -183,7 +185,7 @@ class WebAuthnService
         return [
             'challenge_id' => $id,
             'challenge'    => $challenge,
-            'expires_in'   => self::CHALLENGE_TTL,
+            'expires_in'   => $ttl,
         ];
     }
 

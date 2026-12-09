@@ -16,6 +16,7 @@ use App\Controllers\SchemaController;
 use App\Controllers\DataController;
 use App\Controllers\ApiKeyController;
 use App\Controllers\AdminController;
+use App\Controllers\ApprovalController;
 use App\Controllers\WebhookController;
 use App\Controllers\AnalyticsController;
 use App\Controllers\ProjectController;
@@ -699,6 +700,18 @@ try {
         if ($method === 'DELETE') {
             PasskeyController::delete($user, $m[1]);
         }
+    }
+
+    // FIDO2 Step-Up Request / Transaction Approval (HTTP 401 -> Biometric Sign -> Retry -> HTTP 200)
+    if ($method === 'POST' && $path === '/approvals/execute') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 60, 60, $clientIp);
+        ApprovalController::execute($user, InputSanitizer::readJsonBody(32768, 8));
+    }
+    if ($method === 'GET' && $path === '/approvals') {
+        $user = requireAuth();
+        RateLimiter::enforce('private_api', $user['sub'], 90, 60, $clientIp);
+        ApprovalController::list($user);
     }
 
     // OAuth 2.0 & OpenID Connect (OIDC) SSO Protocol Endpoints

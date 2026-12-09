@@ -76,4 +76,8 @@ Database::oauthTokens()->createIndex(['family_id' => 1]);
 Database::oauthTokens()->createIndex(['expires_at' => 1], ['expireAfterSeconds' => 0]);
 Database::oauthConsents()->createIndex(['user_id' => 1, 'client_id' => 1], ['unique' => true]);
 
+// FIDO2 Step-Up Approval Receipts
+Database::approvals()->createIndex(['user_id' => 1, 'approved_at' => -1]);
+Database::approvals()->createIndex(['payload_hash' => 1]);
+
 echo "All MongoDB indexes ensured successfully.\n";

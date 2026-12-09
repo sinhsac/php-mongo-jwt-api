@@ -102,4 +102,9 @@ class Database
     {
         return self::getDb()->selectCollection('oauth_consents');
     }
+
+    public static function approvals(): Collection
+    {
+        return self::getDb()->selectCollection('approvals');
+    }
 }
